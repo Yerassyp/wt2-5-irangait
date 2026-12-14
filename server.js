@@ -1,4 +1,7 @@
 import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { calculateTicketPrice } from './lib/calculator.js';
 import { validateTicketInput } from './lib/validate.js';
 import { appendCalculation, clearHistory, getHistory } from './lib/storage.js';
@@ -9,8 +12,19 @@ import {
   sendJson,
   sendText,
 } from './lib/http-utils.js';
+import {
+  renderAboutPage,
+  renderErrorPage,
+  renderFormWithErrorsPage,
+  renderResultPage,
+} from './lib/views.js';
 
 const PORT = Number(process.env.PORT) || 3000;
+const MAX_FORM_BODY_BYTES = 10 * 1024; // 10 KB limit
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PUBLIC_DIR = path.join(__dirname, 'public');
 
 function escapeCsvCell(value) {
   const str = value === undefined || value === null ? '' : String(value);
@@ -85,22 +99,93 @@ function parseHistoryLimit(searchParams) {
   return { ok: true, value: parsedLimit };
 }
 
-function renderFallbackStatusHtml(statusCode, title, message) {
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>${statusCode} ${title}</title>
-</head>
-<body>
-  <h1>${statusCode} ${title}</h1>
-  <p>${message}</p>
-  <footer>Yerassyl Irangait — Student ID: 251743</footer>
-</body>
-</html>`;
+function readFormBody(req, maxBytes = MAX_FORM_BODY_BYTES) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    req.on('data', (chunk) => {
+      if (settled) return;
+      totalBytes += chunk.length;
+      if (totalBytes > maxBytes) {
+        settled = true;
+        req.pause();
+        reject(new PayloadTooLargeError());
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      const rawBody = Buffer.concat(chunks).toString('utf8');
+      const params = new URLSearchParams(rawBody);
+      const data = Object.create(null);
+      for (const [key, value] of params.entries()) {
+        data[key] = value;
+      }
+      resolve(data);
+    });
+
+    req.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
+  });
 }
 
-// Route handlers
+// HTML & static asset route handlers
+async function handleHome(req, res) {
+  const html = await readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+  sendHtml(res, 200, html);
+}
+
+async function handleStylesheet(req, res) {
+  const css = await readFile(path.join(PUBLIC_DIR, 'style.css'), 'utf8');
+  sendText(res, 200, css, 'text/css; charset=utf-8');
+}
+
+async function handleAbout(req, res) {
+  sendHtml(res, 200, renderAboutPage());
+}
+
+async function handlePostCalculate(req, res) {
+  const formData = await readFormBody(req);
+  const validation = validateTicketInput(formData);
+
+  if (!validation.ok) {
+    sendHtml(
+      res,
+      400,
+      renderFormWithErrorsPage({
+        values: formData,
+        errors: validation.errors,
+      }),
+    );
+    return;
+  }
+
+  const result = calculateTicketPrice(validation.values);
+  const savedRecord = await appendCalculation({
+    input: validation.values,
+    result,
+  });
+  const recentHistory = await getHistory(10);
+
+  sendHtml(
+    res,
+    200,
+    renderResultPage({
+      record: savedRecord,
+      recentHistory,
+    }),
+  );
+}
+
+// JSON / CSV API route handlers
 async function handleApiCalculate(req, res, { query }) {
   const validation = validateTicketInput(query);
   if (!validation.ok) {
@@ -156,6 +241,10 @@ async function handleApiExportCsv(req, res) {
 
 // Centralized Map router: "METHOD /path" -> handler
 const routes = new Map([
+  ['GET /', handleHome],
+  ['GET /style.css', handleStylesheet],
+  ['GET /about', handleAbout],
+  ['POST /calculate', handlePostCalculate],
   ['GET /api/calculate', handleApiCalculate],
   ['GET /api/history', handleApiGetHistory],
   ['DELETE /api/history', handleApiDeleteHistory],
@@ -165,8 +254,8 @@ const routes = new Map([
 function getAllowedMethodsForPath(pathname) {
   const methods = [];
   for (const routeKey of routes.keys()) {
-    const [method, path] = routeKey.split(' ');
-    if (path === pathname) {
+    const [method, routePath] = routeKey.split(' ');
+    if (routePath === pathname) {
       methods.push(method);
     }
   }
@@ -215,11 +304,11 @@ const server = http.createServer(async (req, res) => {
         sendHtml(
           res,
           405,
-          renderFallbackStatusHtml(
-            405,
-            'Method Not Allowed',
-            `Method ${method} is not allowed for this resource.`,
-          ),
+          renderErrorPage({
+            statusCode: 405,
+            title: 'Method Not Allowed',
+            message: `Method ${method} is not allowed for ${pathname}. Allowed: ${allowHeader}.`,
+          }),
           { Allow: allowHeader },
         );
       }
@@ -235,21 +324,35 @@ const server = http.createServer(async (req, res) => {
       sendHtml(
         res,
         404,
-        renderFallbackStatusHtml(404, 'Not Found', `The requested path ${pathname} was not found.`),
+        renderErrorPage({
+          statusCode: 404,
+          title: 'Not Found',
+          message: `The requested path ${pathname} was not found.`,
+        }),
       );
     }
   } catch (err) {
     if (err instanceof PayloadTooLargeError || err?.statusCode === 413) {
       if (isApiRequest) {
-        sendJson(res, 413, {
-          error: 'PayloadTooLarge',
-          message: 'Request body exceeds the 10 KB limit.',
-        });
+        sendJson(
+          res,
+          413,
+          {
+            error: 'PayloadTooLarge',
+            message: 'Request body exceeds the 10 KB limit.',
+          },
+          { Connection: 'close' },
+        );
       } else {
         sendHtml(
           res,
           413,
-          renderFallbackStatusHtml(413, 'Payload Too Large', 'Request body exceeds the 10 KB limit.'),
+          renderErrorPage({
+            statusCode: 413,
+            title: 'Payload Too Large',
+            message: 'Request body exceeds the 10 KB limit.',
+          }),
+          { Connection: 'close' },
         );
       }
       return;
@@ -265,11 +368,11 @@ const server = http.createServer(async (req, res) => {
       sendHtml(
         res,
         500,
-        renderFallbackStatusHtml(
-          500,
-          'Internal Server Error',
-          'An unexpected server error occurred.',
-        ),
+        renderErrorPage({
+          statusCode: 500,
+          title: 'Internal Server Error',
+          message: 'An unexpected server error occurred.',
+        }),
       );
     }
   }
