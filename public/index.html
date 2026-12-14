@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Event Ticketing Price Calculator — Variant 5 (Yerassyl Irangait, 251743)." />
+  <title>Event Ticketing | Ticket Price Calculator</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <nav class="navbar container" aria-label="Main navigation">
+      <a class="navbar-brand" href="/">Event Ticketing<span class="brand-dot">.</span></a>
+      <ul class="navbar-nav">
+        <li><a class="nav-link active" href="/" aria-current="page">Calculator</a></li>
+        <li><a class="nav-link" href="/about">About</a></li>
+        <li><a class="nav-link" href="/api/history">History JSON</a></li>
+        <li><a class="nav-link" href="/api/history.csv">Export CSV</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <div class="page-header">
+        <p class="eyebrow">Variant 5 &middot; Event Ticketing</p>
+        <h1>Ticket Price <span class="accent-text">Calculator.</span></h1>
+        <p class="page-description">
+          Calculate final event ticket totals with attendee category discounts, early-bird bonuses,
+          group reductions, and a 5% platform service fee.
+        </p>
+      </div>
+
+      <section class="card" aria-labelledby="form-heading">
+        <h2 id="form-heading">Order Parameters</h2>
+        <p class="section-description">
+          Enter ticket details below. Every calculation is validated on the server and saved to JSON history.
+        </p>
+
+        <form action="/calculate" method="POST">
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="basePrice">Base Ticket Price (KZT)</label>
+              <input
+                type="number"
+                id="basePrice"
+                name="basePrice"
+                min="1"
+                max="1000000"
+                step="0.01"
+                placeholder="e.g. 5000"
+                required
+              />
+              <small class="hint">Range: 1 to 1,000,000 KZT</small>
+            </div>
+
+            <div class="field-group">
+              <label for="quantity">Ticket Quantity</label>
+              <input
+                type="number"
+                id="quantity"
+                name="quantity"
+                min="1"
+                max="100"
+                step="1"
+                placeholder="e.g. 4"
+                required
+              />
+              <small class="hint">Whole number 1–100 (10+ gets -10% group discount)</small>
+            </div>
+
+            <div class="field-group">
+              <label for="buyerType">Buyer Category</label>
+              <select id="buyerType" name="buyerType" required>
+                <option value="regular">Regular (0% discount)</option>
+                <option value="student">Student (-20% discount)</option>
+                <option value="senior">Senior (-30% discount)</option>
+              </select>
+              <small class="hint">Select attendee pricing category</small>
+            </div>
+
+            <div class="field-group">
+              <label for="daysBeforeEvent">Days Before Event</label>
+              <input
+                type="number"
+                id="daysBeforeEvent"
+                name="daysBeforeEvent"
+                min="0"
+                max="365"
+                step="1"
+                placeholder="e.g. 30"
+                required
+              />
+              <small class="hint">Whole number 0–365 (30+ gets -15% early bird)</small>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary">Calculate Total Price <span aria-hidden="true">&rarr;</span></button>
+            <button type="reset" class="btn btn-outline-primary">Clear Form</button>
+          </div>
+        </form>
+      </section>
+
+      <aside class="info-strip" aria-label="Discount rules">
+        <p><strong>Discount &amp; Fee Rules:</strong> Discounts stack before adding the 5% service fee.</p>
+        <ul class="tech-tags">
+          <li>Regular: 0%</li>
+          <li>Student: -20%</li>
+          <li>Senior: -30%</li>
+          <li>Early Bird (&ge; 30 days): -15%</li>
+          <li>Group (&ge; 10 tickets): -10%</li>
+          <li>Service Fee: +5%</li>
+        </ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-name">Yerassyl Irangait<span class="brand-dot">.</span> &middot; Student ID: 251743</p>
+        <p class="footer-copy">&copy; 2026 Yerassyl Irangait. Web Technologies 2 (Back End) &middot; Assignment 1.</p>
+      </div>
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="/">Calculator</a>
+        <a href="/about">About</a>
+        <a href="/api/history">History JSON</a>
+        <a href="/api/history.csv">Export CSV</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
