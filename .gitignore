@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+
+# Uploaded files (reserved for future assignments)
+uploads/
+
+# Node.js / OS / IDE artifacts
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
