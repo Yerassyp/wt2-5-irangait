@@ -1,135 +1,104 @@
-# Event Ticketing — Ticket Price Calculator (Variant 5)
+# Event Ticketing Web Application (Assignment 2)
 
-Zero-dependency Node.js web application for **Assignment 1 — Server-Side Programming Fundamentals with Node.js**.
+Express 5 + EJS MVC web application for **Variant 5 — Event Ticketing**, developed for **Web Technologies 2 (Back End)** at Astana IT University.
 
-- **Student:** Yerassyl Irangait
-- **Student ID:** 251743
-- **Course:** Web Technologies 2 (Back End) · WT (B) 1208
-- **University:** Astana IT University
-- **Domain Variant:** Variant 5 — Event Ticketing (Ticket Price Calculator)
+- **Student:** Yerassyl Irangait (`251743`)
+- **Repository:** https://github.com/Yerassyp/wt2-5-irangait
+- **Main resource:** `Event` (`events`)
 
----
+## Getting Started
 
-## Features & Architecture
+```bash
+npm install
+npm start       # runs node server.js
+npm run dev     # runs node --watch server.js
+npm test        # runs node --test (calculator + supertest API & validator tests)
+```
 
-- **Pure Node.js Runtime:** Built exclusively with native ES modules (`node:http`, `node:fs/promises`, `node:path`, `node:url`, `node:crypto`, `node:test`, `node:assert/strict`) — zero third-party packages.
-- **Centralized `Map` Router:** Exact `"METHOD /path"` dispatch supporting `200`, `204`, `400`, `404`, `405` (with `Allow` header), `413` (10 KB body limit guard), and `500` responses.
-- **Strict Server-Side Validation:** Validates all inputs before numeric coercion and re-renders the HTML form with preserved raw inputs and field-level error messages on `HTTP 400`.
-- **Persistent JSON Storage:** Asynchronously stores calculation records in `data/history.json` (capped at 100 entries) using a serialized promise write queue to prevent concurrent race conditions.
-- **JSON & CSV APIs:** Supports programmatic queries (`GET /api/calculate`), history retrieval (`GET /api/history`), history clearing (`DELETE /api/history`), and spreadsheet export (`GET /api/history.csv`).
+### Environment Variables
 
----
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port used by `server.js` |
 
-## Domain Pricing Rules (Variant 5)
+### Dependencies
 
-1. **Buyer Category Discounts:**
-   - `regular`: `0%`
-   - `student`: `-20%`
-   - `senior`: `-30%`
-2. **Stackable Bonuses:**
-   - **Early Bird:** `-15%` when `daysBeforeEvent >= 30`
-   - **Group Order:** `-10%` when `quantity >= 10`
-3. **Service Fee:**
-   - `+5%` platform fee applied after all discounts are summed and subtracted from the base price.
-4. **Result Classification Categories:**
-   - `standard`: `0%` total discount
-   - `discounted`: `10%–29%` total discount
-   - `best-value`: `30%+` total discount
-
----
+- **Runtime (`dependencies`):** `express` (`^5.3.0`) and `ejs` (`^7.0.2`) only.
+- **Development (`devDependencies`):** `supertest` (`^7.3.2`) is used solely in `tests/api.test.js` to test Express routes without binding a real network port.
 
 ## Project Structure
 
 ```text
-wt2-5-irangait/
-├── data/
-│   └── history.json        # Auto-generated persistent calculation history
-├── lib/
-│   ├── calculator.js       # Pure domain pricing & discount calculation engine
-│   ├── http-utils.js       # URL query parser and HTTP response helpers
-│   ├── storage.js          # Async JSON file persistence with write queue
-│   ├── validate.js         # Strict input validation rules and limits
-│   └── views.js            # HTML templates, XSS escaping, and error pages
-├── public/
-│   ├── index.html          # Main calculator page (GET /)
-│   └── style.css           # Responsive stylesheet (360px mobile to desktop)
-├── tests/
-│   ├── calculator.test.js  # Unit tests for pricing, validation, and storage
-│   └── server.test.js      # End-to-end HTTP integration tests
-├── .env.example            # Environment configuration template
-├── .gitignore
-├── package.json
-├── README.md
-└── server.js               # HTTP server entry point
+app.js, server.js
+routes/        pages.routes.js, events.routes.js, calculator.routes.js, api.routes.js
+controllers/   events.controller.js, calculator.controller.js
+services/      events.service.js        business rules, no req/res
+models/        events.repository.js     atomic JSON persistence with fs/promises
+middlewares/   logger.js, validate.js, load-item.js, not-found.js, error-handler.js
+views/         partials/ (header, footer), home, about, error, calculator, events/ (list, show, form)
+public/        style.css, js/app.js
+lib/           calculator.js, validate.js (from A1, unchanged), errors.js
+data/          events.json (10 seeded events)
+tests/         calculator.test.js (9 A1 unit tests), api.test.js (12 Supertest & validator tests)
+screenshots/   a1 screenshots + a2/ (9 screenshots for Assignment 2)
 ```
 
----
+## Routes
 
-## Getting Started
+### Server-Rendered Pages (EJS)
 
-### Prerequisites
+| Method | Path | Purpose | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/` | Home page and overview | `200` | — |
+| `GET` | `/events` | List events with search, filter, sort, and pagination (`?q=&category=&sort=&order=&page=&limit=`) | `200` | `400` |
+| `GET` | `/events/new` | Create event form | `200` | — |
+| `POST` | `/events` | Create event (PRG) | `303` → `/events/:id?msg=created` | `400`, `409` |
+| `GET` | `/events/:id` | Event details (`?msg=created\|updated`) | `200` | `404` |
+| `GET` | `/events/:id/edit` | Edit event form | `200` | `404` |
+| `POST` | `/events/:id` | Update event (PRG) | `303` → `/events/:id?msg=updated` | `400`, `404`, `409` |
+| `POST` | `/events/:id/delete` | Delete event (confirmed via `public/js/app.js`) | `303` → `/events?msg=deleted` | `404` |
+| `GET` | `/calculator` | Assignment 1 ticket cost calculator | `200` | `400` |
+| `GET` | `/about` | Student, variant, and architecture details | `200` | — |
 
-- **Node.js** `v20+` (tested on OpenJS Node.js v22+)
+### Read-Only JSON API
 
-### Run the Server
+| Method | Path | Purpose | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/events` | JSON array of events (supports `q`, `category`, `sort`, `order`, optional `page`/`limit`) | `200` | `400` |
+| `GET` | `/api/events/:id` | Single event JSON object | `200` | `404` |
+| `GET` | `/api/calculate` | A1 ticket calculator JSON result | `200` | `400` |
 
-```bash
-node server.js
-```
+## Business Rules (R8)
 
-By default, the server listens on `http://localhost:3000`. You can override the port using the `PORT` environment variable:
+Enforced in `services/events.service.js`:
 
-```powershell
-$env:PORT=4000; node server.js
-```
+1. **Future Start Date (`400`):** `startsAt` must be strictly in the future.
+2. **Unique Venue Slot (`409 Conflict`):** No two events may share the same `city`, `venue` (trimmed, case-insensitive), and `startsAt` timestamp. Updates exclude the event's own `id`.
 
-### Run Automated Tests
+## Architecture & Decisions
 
-```bash
-npm test
-```
+- `app.js` configures and exports the Express app without calling `listen()`, while `server.js` only imports `app` and binds `PORT`. This keeps automated Supertest runs fast and port-free.
+- All user-controlled output in EJS uses `<%= %>` escaping; `<%- %>` is restricted exclusively to `include()` calls for partials.
+- Persistence uses `models/events.repository.js` with `fs/promises`, a promise-based write queue, and atomic temporary-file renames against `data/events.json`, so replacing the data layer with PostgreSQL in Assignment 3 will not affect controllers or views.
+- The original `lib/calculator.js`, `lib/validate.js`, and `tests/calculator.test.js` from Assignment 1 remain unchanged.
 
----
+## Screenshots (`screenshots/a2/`)
 
-## HTTP Endpoints
+### 1. Events List with Search, Filter, Sort, and Pagination
+![Events list with filters and sorting](screenshots/a2/01a-list-filters-top.png)
+![Events list pagination and footer](screenshots/a2/01b-list-pagination-bottom.png)
 
-| Method | Path | Description |
-| :--- | :--- | :--- |
-| `GET` | `/` | Renders the main Ticket Price Calculator HTML form |
-| `POST` | `/calculate` | Validates form data, saves record, and renders result + last 10 calculations |
-| `GET` | `/about` | Renders student attribution and project specification page |
-| `GET` | `/style.css` | Serves the application stylesheet (`text/css; charset=utf-8`) |
-| `GET` | `/api/calculate` | Calculates ticket price from query parameters and returns JSON |
-| `GET` | `/api/history` | Returns recent persisted calculations as JSON (`?limit=1..100`, default `20`) |
-| `DELETE` | `/api/history` | Clears all persisted records (`204 No Content`) |
-| `GET` | `/api/history.csv` | Downloads full calculation history as `history.csv` |
+### 2. Create Form with Validation Errors (HTTP 400)
+![Create form validation errors banner and top fields](screenshots/a2/02a-form-errors-top.png)
+![Create form preserved values and numeric errors](screenshots/a2/02b-form-errors-bottom.png)
 
-### Example `curl` Requests
+### 3. Event Details Page
+![Event details top section](screenshots/a2/03a-details-top.png)
+![Event details actions and footer](screenshots/a2/03b-details-bottom.png)
 
-```bash
-# Calculate via JSON API
-curl "http://localhost:3000/api/calculate?basePrice=5000&quantity=4&buyerType=student&daysBeforeEvent=30"
+### 4. Custom 404 Not Found Page
+![Custom HTML 404 page](screenshots/a2/04-not-found-404.png)
 
-# Fetch last 5 history records
-curl "http://localhost:3000/api/history?limit=5"
-
-# Export history to CSV
-curl -O -J "http://localhost:3000/api/history.csv"
-```
-
-## Screenshots
-
-### 1. Ticket Price Calculator Form
-![Calculator Form](screenshots/01-form.png)
-
-### 2. Calculation Result Summary
-![Calculation Result Summary](screenshots/02-result-summary.png)
-
-### 3. Persisted History Table & Footer
-![Calculation History Table](screenshots/03-result-history.png)
-
-### 4. Server-Side Validation Error
-![Validation Error 400](screenshots/04-validation-400.png)
-
-### 5. JSON API Request in Postman
-![Postman API Response](screenshots/05-postman-api.png)
+### 5. XSS Escaping Test (`<script>alert(1)</script>`)
+![XSS test escaped title and flash banner](screenshots/a2/05a-xss-test-top.png)
+![XSS test details and action buttons](screenshots/a2/05b-xss-test-bottom.png)
