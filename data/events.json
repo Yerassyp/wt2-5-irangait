@@ -1,0 +1,122 @@
+[
+  {
+    "id": "a1f4c9d2-3b7e-4a81-9c52-1f0d8e4b7a01",
+    "title": "Astana Symphony Gala Night",
+    "category": "concert",
+    "startsAt": "2027-02-14T14:00:00.000Z",
+    "city": "Astana",
+    "venue": "Astana Opera",
+    "price": 12000,
+    "capacity": 1250,
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "updatedAt": "2026-12-01T10:00:00.000Z"
+  },
+  {
+    "id": "b2e5d8c3-4a6f-4b92-8d43-2e1c7f5a6b02",
+    "title": "Backend Engineering Meetup by Yerassyl Irangait (251743)",
+    "category": "conference",
+    "startsAt": "2027-02-26T09:30:00.000Z",
+    "city": "Astana",
+    "venue": "Astana Hub Event Hall",
+    "price": 0,
+    "capacity": 180,
+    "createdAt": "2026-12-02T11:15:00.000Z",
+    "updatedAt": "2026-12-02T11:15:00.000Z"
+  },
+  {
+    "id": "c3d6e7b4-5f8a-4c03-9e34-3d2b6a4c5c03",
+    "title": "Abay Ballet: Swan Lake",
+    "category": "theater",
+    "startsAt": "2027-03-08T13:00:00.000Z",
+    "city": "Almaty",
+    "venue": "Abay Kazakh National Opera and Ballet Theatre",
+    "price": 9500,
+    "capacity": 790,
+    "createdAt": "2026-12-03T09:30:00.000Z",
+    "updatedAt": "2026-12-03T09:30:00.000Z"
+  },
+  {
+    "id": "d4c7f6a5-6e9b-4d14-8f25-4c3a5b3d4d04",
+    "title": "Kazakhstan Premier League: Astana vs Kairat",
+    "category": "sports",
+    "startsAt": "2027-04-12T12:00:00.000Z",
+    "city": "Astana",
+    "venue": "Astana Arena",
+    "price": 4500,
+    "capacity": 30000,
+    "createdAt": "2026-12-04T14:20:00.000Z",
+    "updatedAt": "2026-12-04T14:20:00.000Z"
+  },
+  {
+    "id": "e5b8a5f6-7d0c-4e25-9a16-5b494c2e3e05",
+    "title": "Node.js and Express 5 Hands-On Workshop",
+    "category": "workshop",
+    "startsAt": "2027-04-24T05:00:00.000Z",
+    "city": "Astana",
+    "venue": "EXPO International Exhibition Center",
+    "price": 7500,
+    "capacity": 120,
+    "createdAt": "2026-12-05T08:45:00.000Z",
+    "updatedAt": "2026-12-05T08:45:00.000Z"
+  },
+  {
+    "id": "f6a9b4e7-8c1d-4f36-8b07-6a583d1f2f06",
+    "title": "Nauryz Spring Music Festival",
+    "category": "festival",
+    "startsAt": "2027-03-21T11:00:00.000Z",
+    "city": "Almaty",
+    "venue": "Palace of the Republic",
+    "price": 8000,
+    "capacity": 2500,
+    "createdAt": "2026-12-06T12:00:00.000Z",
+    "updatedAt": "2026-12-06T12:00:00.000Z"
+  },
+  {
+    "id": "1790c3d8-9b2e-4a47-9c98-79672e0a1a07",
+    "title": "Nomad Rock Live in Almaty",
+    "category": "concert",
+    "startsAt": "2027-05-15T14:30:00.000Z",
+    "city": "Almaty",
+    "venue": "Almaty Arena",
+    "price": 18000,
+    "capacity": 12000,
+    "createdAt": "2026-12-07T15:10:00.000Z",
+    "updatedAt": "2026-12-07T15:10:00.000Z"
+  },
+  {
+    "id": "2881d2c9-0a3f-4b58-8d89-88761f9b0b08",
+    "title": "Central Asia Tech Summit 2027",
+    "category": "conference",
+    "startsAt": "2027-06-10T04:30:00.000Z",
+    "city": "Astana",
+    "venue": "Qazaqstan Central Concert Hall",
+    "price": 25000,
+    "capacity": 3500,
+    "createdAt": "2026-12-08T10:30:00.000Z",
+    "updatedAt": "2026-12-08T10:30:00.000Z"
+  },
+  {
+    "id": "3972e1ba-1940-4c69-9e7a-97850a8c9c09",
+    "title": "Barys Ice Hockey Open Cup",
+    "category": "sports",
+    "startsAt": "2027-07-04T13:00:00.000Z",
+    "city": "Astana",
+    "venue": "Barys Arena",
+    "price": 6000,
+    "capacity": 11500,
+    "createdAt": "2026-12-09T13:00:00.000Z",
+    "updatedAt": "2026-12-09T13:00:00.000Z"
+  },
+  {
+    "id": "4a63f0cb-2851-4d7a-8f6b-a6949b7d8d10",
+    "title": "Steppe Echoes Jazz & Food Festival",
+    "category": "festival",
+    "startsAt": "2027-08-21T12:30:00.000Z",
+    "city": "Shymkent",
+    "venue": "Turkestan Palace",
+    "price": 5500,
+    "capacity": 1800,
+    "createdAt": "2026-12-10T10:00:00.000Z",
+    "updatedAt": "2026-12-10T10:00:00.000Z"
+  }
+]
