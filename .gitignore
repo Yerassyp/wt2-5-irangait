@@ -13,3 +13,6 @@ npm-debug.log*
 Thumbs.db
 .idea/
 .vscode/
+
+# Assignment 1 runtime history (must stay untracked; data/events.json MUST be committed!)
+data/history.json
