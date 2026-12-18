@@ -1,0 +1,40 @@
+<%
+  const nav = typeof activeNav !== 'undefined' ? activeNav : '';
+  const titleText = typeof pageTitle !== 'undefined' ? pageTitle : 'Event Ticketing';
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= titleText %> | Event Ticketing</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <nav class="navbar" aria-label="Primary navigation">
+        <a class="navbar-brand" href="/">Event<span class="brand-dot">Ticketing</span></a>
+        <ul class="navbar-nav">
+          <li>
+            <a class="nav-link <%= nav === 'home' ? 'active' : '' %>" href="/" <%= nav === 'home' ? 'aria-current="page"' : '' %>>Home</a>
+          </li>
+          <li>
+            <a class="nav-link <%= nav === 'events' ? 'active' : '' %>" href="/events" <%= nav === 'events' ? 'aria-current="page"' : '' %>>Events</a>
+          </li>
+          <li>
+            <a class="nav-link <%= nav === 'new-event' ? 'active' : '' %>" href="/events/new" <%= nav === 'new-event' ? 'aria-current="page"' : '' %>>Add Event</a>
+          </li>
+          <li>
+            <a class="nav-link <%= nav === 'calculator' ? 'active' : '' %>" href="/calculator" <%= nav === 'calculator' ? 'aria-current="page"' : '' %>>Calculator</a>
+          </li>
+          <li>
+            <a class="nav-link <%= nav === 'about' ? 'active' : '' %>" href="/about" <%= nav === 'about' ? 'aria-current="page"' : '' %>>About</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main-content">
+    <div class="container">

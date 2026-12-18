@@ -1,0 +1,57 @@
+<%- include('partials/header') %>
+
+<section class="page-header">
+  <p class="eyebrow">Variant 5 &middot; Event Ticketing</p>
+  <h1>Manage events and <span class="accent-text">ticket pricing</span></h1>
+  <p class="page-description">
+    An Express 5 and EJS MVC web application for browsing, creating, editing, and deleting live events across Kazakhstan, paired with the Assignment 1 ticket cost calculator.
+  </p>
+  <div class="btn-row">
+    <a class="btn btn-primary" href="/events">Browse Events</a>
+    <a class="btn btn-outline-primary" href="/events/new">Create New Event</a>
+    <a class="btn btn-outline-primary" href="/calculator">Open Calculator</a>
+  </div>
+</section>
+
+<section class="feature-grid" aria-label="Application modules">
+  <article class="card feature-card">
+    <p class="eyebrow">CRUD &amp; Search</p>
+    <h2>Events Catalog</h2>
+    <p class="section-description">
+      Filter by category, search by title, city, or venue, sort by date, price, capacity, or title, and navigate paginated results while keeping active filters.
+    </p>
+    <a class="btn btn-outline-primary btn-sm" href="/events">View Events</a>
+  </article>
+
+  <article class="card feature-card">
+    <p class="eyebrow">From Assignment 1</p>
+    <h2>Ticket Calculator</h2>
+    <p class="section-description">
+      Reuse the unchanged A1 pricing engine with student, senior, early-bird, and group discounts plus the 5% service fee, served through Express and EJS.
+    </p>
+    <a class="btn btn-outline-primary btn-sm" href="/calculator">Calculate Price</a>
+  </article>
+
+  <article class="card feature-card">
+    <p class="eyebrow">Read-Only Endpoints</p>
+    <h2>JSON API</h2>
+    <p class="section-description">
+      Share the exact same controller and service layers across HTML views and JSON responses under <code>/api/events</code>, <code>/api/events/:id</code>, and <code>/api/calculate</code>.
+    </p>
+    <a class="btn btn-outline-primary btn-sm" href="/api/events">Inspect /api/events</a>
+  </article>
+</section>
+
+<section class="info-strip" aria-label="Stack overview">
+  <p>Built with strict MVC layer boundaries (routes, controllers, services, repository, middleware, and EJS views) using only <code>express</code> and <code>ejs</code> at runtime.</p>
+  <ul class="tech-tags">
+    <li>Node.js ESM</li>
+    <li>Express 5</li>
+    <li>EJS SSR</li>
+    <li>JSON Persistence</li>
+    <li>PRG Pattern (303)</li>
+    <li>XSS Escaping</li>
+  </ul>
+</section>
+
+<%- include('partials/footer') %>

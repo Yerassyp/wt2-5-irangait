@@ -1,0 +1,61 @@
+<%- include('partials/header') %>
+
+<section class="page-header">
+  <p class="eyebrow">Assignment 2 &middot; Project Info</p>
+  <h1>About This Application</h1>
+  <p class="page-description">
+    Server-rendered web architecture migration from raw Node.js HTTP to Express 5 with MVC layers and EJS templates.
+  </p>
+</section>
+
+<section class="card">
+  <h2>Student &amp; Variant Details</h2>
+  <dl class="details-list">
+    <div>
+      <dt>Student Name</dt>
+      <dd>Yerassyl Irangait</dd>
+    </div>
+    <div>
+      <dt>Student ID</dt>
+      <dd>251743</dd>
+    </div>
+    <div>
+      <dt>Course &amp; University</dt>
+      <dd>Web Technologies 2 (Back End) &middot; Astana IT University</dd>
+    </div>
+    <div>
+      <dt>Domain Variant</dt>
+      <dd>Variant 5 &mdash; Event Ticketing (main resource: <code>Event</code>, plural: <code>events</code>)</dd>
+    </div>
+    <div>
+      <dt>Repository</dt>
+      <dd>
+        <a href="https://github.com/Yerassyp/wt2-5-irangait" target="_blank" rel="noopener noreferrer">github.com/Yerassyp/wt2-5-irangait</a>
+      </dd>
+    </div>
+  </dl>
+</section>
+
+<section class="card">
+  <h2>Architecture &amp; Business Rules</h2>
+  <dl class="details-list">
+    <div>
+      <dt>MVC Layer Separation</dt>
+      <dd><code>routes/</code> wire middleware and controllers; <code>controllers/</code> handle HTTP formatting; <code>services/</code> enforce business rules; <code>models/</code> manage atomic JSON persistence in <code>data/events.json</code>.</dd>
+    </div>
+    <div>
+      <dt>Middleware Chain</dt>
+      <dd>Body parsers &amp; static files &rarr; custom request logger &rarr; Express routers &rarr; 404 handler &rarr; centralized 4-parameter error handler supporting both HTML and JSON.</dd>
+    </div>
+    <div>
+      <dt>R8 Business Rules</dt>
+      <dd>Event start date must be strictly in the future (HTTP 400). The combination of city, venue (case-insensitive, trimmed), and start timestamp must be unique across events (HTTP 409 Conflict).</dd>
+    </div>
+    <div>
+      <dt>Runtime Dependencies</dt>
+      <dd>Only <code>express</code> (5.x) and <code>ejs</code>; <code>supertest</code> is used strictly in <code>devDependencies</code> for automated API tests.</dd>
+    </div>
+  </dl>
+</section>
+
+<%- include('partials/footer') %>
