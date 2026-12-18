@@ -1,7 +1,7 @@
 {
   "name": "wt2-5-irangait",
   "version": "1.0.0",
-  "description": "Event Ticketing Cost Calculator - Assignment 1 (Web Technologies 2)",
+  "description": "Event Ticketing Web Application - Assignment 2 (Express 5 + EJS MVC, Web Technologies 2)",
   "type": "module",
   "main": "server.js",
   "scripts": {
@@ -11,14 +11,22 @@
   },
   "keywords": [
     "nodejs",
-    "http",
+    "express",
+    "ejs",
+    "mvc",
     "esm",
     "event-ticketing"
   ],
   "author": "Yerassyl Irangait (251743)",
   "license": "ISC",
-  "dependencies": {},
+  "dependencies": {
+    "ejs": "^7.0.2",
+    "express": "^5.3.0"
+  },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
   }
 }

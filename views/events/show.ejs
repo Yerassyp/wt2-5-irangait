@@ -1,0 +1,85 @@
+<%- include('../partials/header') %>
+
+<section class="page-header">
+  <p class="eyebrow">Event Details</p>
+  <div class="card-header-row">
+    <h1><%= event.title %></h1>
+    <span class="category-badge badge-<%= event.category %>"><%= event.category %></span>
+  </div>
+  <p class="page-description"><%= event.venue %> &middot; <%= event.city %></p>
+</section>
+
+<% if (flashMessage) { %>
+  <div class="success-banner" role="status">
+    <%= flashMessage %>
+  </div>
+<% } %>
+
+<section class="card">
+  <div class="summary-grid">
+    <div class="metric-box">
+      <span class="metric-label">Ticket Price</span>
+      <span class="metric-value"><%= formatEventPrice(event.price) %></span>
+    </div>
+    <div class="metric-box">
+      <span class="metric-label">Venue Capacity</span>
+      <span class="metric-value"><%= event.capacity %> seats</span>
+    </div>
+    <div class="metric-box">
+      <span class="metric-label">Start Date &amp; Time</span>
+      <span class="metric-value" style="font-size: 1.05rem;"><%= formatEventDate(event.startsAt) %></span>
+    </div>
+  </div>
+
+  <dl class="details-list">
+    <div>
+      <dt>Event ID</dt>
+      <dd><code><%= event.id %></code></dd>
+    </div>
+    <div>
+      <dt>Title</dt>
+      <dd><%= event.title %></dd>
+    </div>
+    <div>
+      <dt>Category</dt>
+      <dd><span class="category-badge badge-<%= event.category %>"><%= event.category %></span></dd>
+    </div>
+    <div>
+      <dt>City</dt>
+      <dd><%= event.city %></dd>
+    </div>
+    <div>
+      <dt>Venue</dt>
+      <dd><%= event.venue %></dd>
+    </div>
+    <div>
+      <dt>Start Time (ISO-8601 UTC)</dt>
+      <dd><code><%= event.startsAt %></code></dd>
+    </div>
+    <div>
+      <dt>Created At</dt>
+      <dd><%= formatEventDate(event.createdAt) %></dd>
+    </div>
+    <div>
+      <dt>Last Updated</dt>
+      <dd><%= formatEventDate(event.updatedAt) %></dd>
+    </div>
+  </dl>
+
+  <div class="btn-row">
+    <a class="btn btn-primary" href="/events/<%= event.id %>/edit">Edit Event</a>
+    <form
+      class="inline-form"
+      action="/events/<%= event.id %>/delete"
+      method="POST"
+      data-confirm="Delete event <%= event.title %>?"
+    >
+      <button class="btn btn-danger" type="submit">Delete Event</button>
+    </form>
+    <a class="btn btn-outline-primary" href="/calculator">Estimate Ticket Cost</a>
+    <a class="btn btn-outline-primary" href="/api/events/<%= event.id %>">View JSON</a>
+    <a class="btn btn-outline-primary" href="/events">&larr; Back to Events</a>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

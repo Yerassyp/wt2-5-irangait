@@ -1,0 +1,197 @@
+import {
+  ALLOWED_ORDERS,
+  ALLOWED_SORT_FIELDS,
+  EVENT_CATEGORIES,
+  createEvent as createEventRecord,
+  deleteEvent as deleteEventRecord,
+  listEvents,
+  updateEvent as updateEventRecord,
+} from '../services/events.service.js';
+
+const FLASH_MESSAGES = Object.freeze({
+  list: Object.freeze({
+    deleted: 'Event deleted successfully.',
+  }),
+  show: Object.freeze({
+    created: 'Event created successfully.',
+    updated: 'Event updated successfully.',
+  }),
+});
+
+export function toDateTimeLocal(isoString) {
+  if (!isoString) {
+    return '';
+  }
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function formatEventDate(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return String(isoString || '');
+  }
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
+export function formatEventPrice(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) {
+    return String(value ?? '');
+  }
+  if (num === 0) {
+    return 'Free (0 KZT)';
+  }
+  return `${new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(num)} KZT`;
+}
+
+function buildListPageUrl(filters, targetPage) {
+  const params = new URLSearchParams();
+  if (filters.q) params.set('q', filters.q);
+  if (filters.category) params.set('category', filters.category);
+  if (filters.sort) params.set('sort', filters.sort);
+  if (filters.order) params.set('order', filters.order);
+  if (filters.limit) params.set('limit', String(filters.limit));
+  params.set('page', String(targetPage));
+  return `/events?${params.toString()}`;
+}
+
+export function setCreateFormContext(req, res, next) {
+  res.locals.formContext = {
+    mode: 'create',
+    action: '/events',
+    itemId: null,
+  };
+  next();
+}
+
+export function setEditFormContext(req, res, next) {
+  res.locals.formContext = {
+    mode: 'edit',
+    action: `/events/${req.item.id}`,
+    itemId: req.item.id,
+  };
+  next();
+}
+
+export async function listEventsPage(req, res) {
+  const result = await listEvents(req.query, { paginateByDefault: true });
+  const msgKey = typeof req.query.msg === 'string' ? req.query.msg : '';
+  const flashMessage = FLASH_MESSAGES.list[msgKey] || '';
+
+  const pagination = result.pagination
+    ? {
+        ...result.pagination,
+        prevUrl: result.pagination.hasPrev
+          ? buildListPageUrl(result.filters, result.pagination.prevPage)
+          : null,
+        nextUrl: result.pagination.hasNext
+          ? buildListPageUrl(result.filters, result.pagination.nextPage)
+          : null,
+      }
+    : null;
+
+  return res.status(200).render('events/list', {
+    pageTitle: 'Events',
+    activeNav: 'events',
+    events: result.items,
+    total: result.total,
+    filters: result.filters,
+    pagination,
+    categories: EVENT_CATEGORIES,
+    sortFields: ALLOWED_SORT_FIELDS,
+    orders: ALLOWED_ORDERS,
+    flashMessage,
+    formatEventDate,
+    formatEventPrice,
+  });
+}
+
+export async function listEventsApi(req, res) {
+  const result = await listEvents(req.query, { paginateByDefault: false });
+  return res.status(200).json(result.items);
+}
+
+export function newEventPage(req, res) {
+  return res.status(200).render('events/form', {
+    pageTitle: 'Create Event',
+    activeNav: 'new-event',
+    mode: 'create',
+    formAction: '/events',
+    itemId: null,
+    values: {},
+    errors: {},
+    formMessage: '',
+    categories: EVENT_CATEGORIES,
+  });
+}
+
+export async function createEvent(req, res) {
+  const created = await createEventRecord(req.validated);
+  return res.redirect(303, `/events/${created.id}?msg=created`);
+}
+
+export function showEventPage(req, res) {
+  const msgKey = typeof req.query.msg === 'string' ? req.query.msg : '';
+  const flashMessage = FLASH_MESSAGES.show[msgKey] || '';
+
+  return res.status(200).render('events/show', {
+    pageTitle: req.item.title,
+    activeNav: 'events',
+    event: req.item,
+    flashMessage,
+    formatEventDate,
+    formatEventPrice,
+  });
+}
+
+export function showEventApi(req, res) {
+  return res.status(200).json(req.item);
+}
+
+export function editEventPage(req, res) {
+  const item = req.item;
+  return res.status(200).render('events/form', {
+    pageTitle: 'Edit Event',
+    activeNav: 'events',
+    mode: 'edit',
+    formAction: `/events/${item.id}`,
+    itemId: item.id,
+    values: {
+      title: item.title,
+      category: item.category,
+      startsAt: toDateTimeLocal(item.startsAt),
+      city: item.city,
+      venue: item.venue,
+      price: String(item.price),
+      capacity: String(item.capacity),
+    },
+    errors: {},
+    formMessage: '',
+    categories: EVENT_CATEGORIES,
+  });
+}
+
+export async function updateEvent(req, res) {
+  const updated = await updateEventRecord(req.item.id, req.validated);
+  return res.redirect(303, `/events/${updated.id}?msg=updated`);
+}
+
+export async function deleteEvent(req, res) {
+  await deleteEventRecord(req.item.id);
+  return res.redirect(303, '/events?msg=deleted');
+}

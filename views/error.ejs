@@ -1,0 +1,29 @@
+<%- include('partials/header') %>
+
+<%
+  const fieldErrors = Object.entries(errors || {});
+%>
+
+<section class="card">
+  <p class="status-code">HTTP <%= statusCode %></p>
+  <h1><%= errorTitle %></h1>
+  <p class="page-description"><%= message %></p>
+
+  <% if (fieldErrors.length > 0) { %>
+    <div class="error-banner" role="alert">
+      <strong>Details:</strong>
+      <ul>
+        <% for (const [, errText] of fieldErrors) { %>
+          <li><%= errText %></li>
+        <% } %>
+      </ul>
+    </div>
+  <% } %>
+
+  <div class="btn-row">
+    <a class="btn btn-primary" href="/events">Back to Events</a>
+    <a class="btn btn-outline-primary" href="/">Go Home</a>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

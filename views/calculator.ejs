@@ -1,0 +1,184 @@
+<%- include('partials/header') %>
+
+<%
+  const safeValues = values || {};
+  const safeErrors = errors || {};
+  const errorEntries = Object.entries(safeErrors);
+  const selectedBuyer = String(safeValues.buyerType || 'regular').trim().toLowerCase();
+%>
+
+<section class="page-header">
+  <p class="eyebrow">Variant 5 &middot; Pricing Engine</p>
+  <h1>Ticket Cost Calculator</h1>
+  <p class="page-description">
+    Estimate total event ticket pricing with buyer, early-bird, and group discounts plus the <%= rules.serviceFeePercent %>% service fee.
+  </p>
+</section>
+
+<section class="card">
+  <h2>Enter Ticket Details</h2>
+  <p class="section-description">
+    Submitted values are validated on both client and server using the unchanged Assignment 1 calculator rules.
+  </p>
+
+  <% if (errorEntries.length > 0) { %>
+    <div class="error-banner" role="alert">
+      <strong><%= formMessage || 'Please fix the highlighted fields.' %></strong>
+      <ul>
+        <% for (const [, errMsg] of errorEntries) { %>
+          <li><%= errMsg %></li>
+        <% } %>
+      </ul>
+    </div>
+  <% } %>
+
+  <form action="/calculator" method="GET">
+    <div class="form-grid">
+      <div class="field-group <%= safeErrors.basePrice ? 'has-error' : '' %>">
+        <label for="basePrice">Base Price (KZT)</label>
+        <input
+          id="basePrice"
+          name="basePrice"
+          type="number"
+          min="<%= limits.basePrice.min %>"
+          max="<%= limits.basePrice.max %>"
+          step="0.01"
+          required
+          value="<%= safeValues.basePrice ?? '' %>"
+          <%= safeErrors.basePrice ? 'aria-invalid="true" aria-describedby="basePrice-error"' : '' %>
+        >
+        <span class="hint">Range: <%= limits.basePrice.min %> &ndash; <%= limits.basePrice.max %> KZT</span>
+        <% if (safeErrors.basePrice) { %>
+          <span class="field-error" id="basePrice-error"><%= safeErrors.basePrice %></span>
+        <% } %>
+      </div>
+
+      <div class="field-group <%= safeErrors.quantity ? 'has-error' : '' %>">
+        <label for="quantity">Quantity</label>
+        <input
+          id="quantity"
+          name="quantity"
+          type="number"
+          min="<%= limits.quantity.min %>"
+          max="<%= limits.quantity.max %>"
+          step="1"
+          required
+          value="<%= safeValues.quantity ?? '' %>"
+          <%= safeErrors.quantity ? 'aria-invalid="true" aria-describedby="quantity-error"' : '' %>
+        >
+        <span class="hint">Whole number: <%= limits.quantity.min %> &ndash; <%= limits.quantity.max %> tickets</span>
+        <% if (safeErrors.quantity) { %>
+          <span class="field-error" id="quantity-error"><%= safeErrors.quantity %></span>
+        <% } %>
+      </div>
+
+      <div class="field-group <%= safeErrors.buyerType ? 'has-error' : '' %>">
+        <label for="buyerType">Buyer Type</label>
+        <select
+          id="buyerType"
+          name="buyerType"
+          required
+          <%= safeErrors.buyerType ? 'aria-invalid="true" aria-describedby="buyerType-error"' : '' %>
+        >
+          <% for (const type of buyerTypes) { %>
+            <option value="<%= type %>" <%= selectedBuyer === type ? 'selected' : '' %>>
+              <%= type.charAt(0).toUpperCase() + type.slice(1) %> (<%= rules.buyerDiscounts[type] %>% off)
+            </option>
+          <% } %>
+        </select>
+        <span class="hint">Choose regular, student, or senior pricing tier</span>
+        <% if (safeErrors.buyerType) { %>
+          <span class="field-error" id="buyerType-error"><%= safeErrors.buyerType %></span>
+        <% } %>
+      </div>
+
+      <div class="field-group <%= safeErrors.daysBeforeEvent ? 'has-error' : '' %>">
+        <label for="daysBeforeEvent">Days Before Event</label>
+        <input
+          id="daysBeforeEvent"
+          name="daysBeforeEvent"
+          type="number"
+          min="<%= limits.daysBeforeEvent.min %>"
+          max="<%= limits.daysBeforeEvent.max %>"
+          step="1"
+          required
+          value="<%= safeValues.daysBeforeEvent ?? '' %>"
+          <%= safeErrors.daysBeforeEvent ? 'aria-invalid="true" aria-describedby="daysBeforeEvent-error"' : '' %>
+        >
+        <span class="hint">Early bird (-<%= rules.earlyBirdDiscount %>%) starts at <%= rules.earlyBirdMinDays %> days</span>
+        <% if (safeErrors.daysBeforeEvent) { %>
+          <span class="field-error" id="daysBeforeEvent-error"><%= safeErrors.daysBeforeEvent %></span>
+        <% } %>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit">Calculate Total</button>
+      <a class="btn btn-outline-primary" href="/calculator">Reset</a>
+    </div>
+  </form>
+</section>
+
+<% if (result) { %>
+  <section class="card" aria-live="polite">
+    <div class="card-header-row">
+      <h2>Calculation Result</h2>
+      <span class="category-badge badge-<%= result.category %>">
+        <%= categoryLabels[result.category] || result.category %>
+      </span>
+    </div>
+
+    <div class="summary-grid">
+      <div class="metric-box">
+        <span class="metric-label">Total Payable</span>
+        <span class="metric-value"><%= formatKzt(result.total) %></span>
+      </div>
+      <div class="metric-box">
+        <span class="metric-label">Price per Ticket</span>
+        <span class="metric-value"><%= formatKzt(result.pricePerTicket) %></span>
+      </div>
+      <div class="metric-box">
+        <span class="metric-label">Total Discount</span>
+        <span class="metric-value">-<%= result.totalDiscountPercent %>%</span>
+      </div>
+    </div>
+
+    <dl class="details-list">
+      <div>
+        <dt>Discounted Unit Price</dt>
+        <dd><%= formatKzt(result.discountedUnitPrice) %> (base: <%= formatKzt(result.basePrice) %>)</dd>
+      </div>
+      <div>
+        <dt>Subtotal Before Fee (<%= result.quantity %> tickets)</dt>
+        <dd><%= formatKzt(result.subtotalBeforeFee) %></dd>
+      </div>
+      <div>
+        <dt>Service Fee (<%= result.serviceFeePercent %>%)</dt>
+        <dd><%= formatKzt(result.serviceFee) %></dd>
+      </div>
+      <div>
+        <dt>Discounts Applied</dt>
+        <dd>
+          <% if (result.discountsApplied.length === 0) { %>
+            None
+          <% } else { %>
+            <%= result.discountsApplied.map((item) => item.label).join(', ') %>
+          <% } %>
+        </dd>
+      </div>
+    </dl>
+  </section>
+<% } %>
+
+<section class="info-strip" aria-label="Discount rules">
+  <p>Discount rules stack automatically before applying the <%= rules.serviceFeePercent %>% service fee. Total discount &ge; 30% qualifies as <strong>Best Value Tier</strong>.</p>
+  <ul class="tech-tags">
+    <li>Student: -<%= rules.buyerDiscounts.student %>%</li>
+    <li>Senior: -<%= rules.buyerDiscounts.senior %>%</li>
+    <li>Early Bird (&ge;<%= rules.earlyBirdMinDays %>d): -<%= rules.earlyBirdDiscount %>%</li>
+    <li>Group (&ge;<%= rules.groupMinQuantity %>): -<%= rules.groupDiscount %>%</li>
+    <li>Service Fee: +<%= rules.serviceFeePercent %>%</li>
+  </ul>
+</section>
+
+<%- include('partials/footer') %>

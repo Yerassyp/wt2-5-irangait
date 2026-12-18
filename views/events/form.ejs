@@ -1,0 +1,175 @@
+<%- include('../partials/header') %>
+
+<%
+  const isEdit = mode === 'edit';
+  const safeValues = values || {};
+  const safeErrors = errors || {};
+  const errorEntries = Object.entries(safeErrors);
+  const selectedCategory = String(safeValues.category || '').trim().toLowerCase();
+  const cancelUrl = isEdit && itemId ? `/events/${itemId}` : '/events';
+%>
+
+<section class="page-header">
+  <p class="eyebrow"><%= isEdit ? 'Update Event' : 'New Event' %></p>
+  <h1><%= isEdit ? 'Edit Event' : 'Create Event' %></h1>
+  <p class="page-description">
+    <%= isEdit
+      ? 'Update event details below. The venue and start time must not conflict with another scheduled event.'
+      : 'Fill out the details below to add a new event. Start time must be in the future and unique for the city and venue.' %>
+  </p>
+</section>
+
+<section class="card">
+  <% if (formMessage || errorEntries.length > 0) { %>
+    <div class="error-banner" role="alert">
+      <strong><%= formMessage || 'Please fix the highlighted fields.' %></strong>
+      <% if (errorEntries.length > 0) { %>
+        <ul>
+          <% for (const [, errMsg] of errorEntries) { %>
+            <li><%= errMsg %></li>
+          <% } %>
+        </ul>
+      <% } %>
+    </div>
+  <% } %>
+
+  <form action="<%= formAction %>" method="POST">
+    <div class="form-grid">
+      <div class="field-group field-full <%= safeErrors.title ? 'has-error' : '' %>">
+        <label for="title">Title</label>
+        <input
+          id="title"
+          name="title"
+          type="text"
+          minlength="2"
+          maxlength="120"
+          required
+          value="<%= safeValues.title ?? '' %>"
+          <% if (safeErrors.title) { %>aria-invalid="true" aria-describedby="title-error"<% } %>
+        >
+        <span class="hint">2 to 120 characters</span>
+        <% if (safeErrors.title) { %>
+          <span class="field-error" id="title-error"><%= safeErrors.title %></span>
+        <% } %>
+      </div>
+
+      <div class="field-group <%= safeErrors.category ? 'has-error' : '' %>">
+        <label for="category">Category</label>
+        <select
+          id="category"
+          name="category"
+          required
+          <% if (safeErrors.category) { %>aria-invalid="true" aria-describedby="category-error"<% } %>
+        >
+          <option value="" <%= !selectedCategory ? 'selected' : '' %>>Select a category</option>
+          <% for (const cat of categories) { %>
+            <option value="<%= cat %>" <%= selectedCategory === cat ? 'selected' : '' %>>
+              <%= cat.charAt(0).toUpperCase() + cat.slice(1) %>
+            </option>
+          <% } %>
+        </select>
+        <span class="hint">Choose one of the 6 supported event categories</span>
+        <% if (safeErrors.category) { %>
+          <span class="field-error" id="category-error"><%= safeErrors.category %></span>
+        <% } %>
+      </div>
+
+      <div class="field-group <%= safeErrors.startsAt ? 'has-error' : '' %>">
+        <label for="startsAt">Start Date &amp; Time</label>
+        <input
+          id="startsAt"
+          name="startsAt"
+          type="datetime-local"
+          required
+          value="<%= safeValues.startsAt ?? '' %>"
+          <% if (safeErrors.startsAt) { %>aria-invalid="true" aria-describedby="startsAt-error"<% } %>
+        >
+        <span class="hint">Must be strictly in the future (stored as ISO-8601 UTC)</span>
+        <% if (safeErrors.startsAt) { %>
+          <span class="field-error" id="startsAt-error"><%= safeErrors.startsAt %></span>
+        <% } %>
+      </div>
+
+      <div class="field-group <%= safeErrors.city ? 'has-error' : '' %>">
+        <label for="city">City</label>
+        <input
+          id="city"
+          name="city"
+          type="text"
+          minlength="2"
+          maxlength="80"
+          required
+          value="<%= safeValues.city ?? '' %>"
+          <% if (safeErrors.city) { %>aria-invalid="true" aria-describedby="city-error"<% } %>
+        >
+        <span class="hint">2 to 80 characters (e.g. Astana, Almaty, Shymkent)</span>
+        <% if (safeErrors.city) { %>
+          <span class="field-error" id="city-error"><%= safeErrors.city %></span>
+        <% } %>
+      </div>
+
+      <div class="field-group <%= safeErrors.venue ? 'has-error' : '' %>">
+        <label for="venue">Venue</label>
+        <input
+          id="venue"
+          name="venue"
+          type="text"
+          minlength="2"
+          maxlength="120"
+          required
+          value="<%= safeValues.venue ?? '' %>"
+          <% if (safeErrors.venue) { %>aria-invalid="true" aria-describedby="venue-error"<% } %>
+        >
+        <span class="hint">2 to 120 characters (e.g. Astana Opera, Almaty Arena)</span>
+        <% if (safeErrors.venue) { %>
+          <span class="field-error" id="venue-error"><%= safeErrors.venue %></span>
+        <% } %>
+      </div>
+
+      <div class="field-group <%= safeErrors.price ? 'has-error' : '' %>">
+        <label for="price">Ticket Price (KZT)</label>
+        <input
+          id="price"
+          name="price"
+          type="number"
+          min="0"
+          max="10000000"
+          step="0.01"
+          required
+          value="<%= safeValues.price ?? '' %>"
+          <% if (safeErrors.price) { %>aria-invalid="true" aria-describedby="price-error"<% } %>
+        >
+        <span class="hint">0 (free) to 10,000,000 KZT</span>
+        <% if (safeErrors.price) { %>
+          <span class="field-error" id="price-error"><%= safeErrors.price %></span>
+        <% } %>
+      </div>
+
+      <div class="field-group <%= safeErrors.capacity ? 'has-error' : '' %>">
+        <label for="capacity">Capacity (seats)</label>
+        <input
+          id="capacity"
+          name="capacity"
+          type="number"
+          min="1"
+          max="100000"
+          step="1"
+          required
+          value="<%= safeValues.capacity ?? '' %>"
+          <% if (safeErrors.capacity) { %>aria-invalid="true" aria-describedby="capacity-error"<% } %>
+        >
+        <span class="hint">Whole number from 1 to 100,000</span>
+        <% if (safeErrors.capacity) { %>
+          <span class="field-error" id="capacity-error"><%= safeErrors.capacity %></span>
+        <% } %>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit"><%= isEdit ? 'Save Changes' : 'Create Event' %></button>
+      <a class="btn btn-outline-primary" href="<%= cancelUrl %>">Cancel</a>
+    </div>
+  </form>
+</section>
+
+<%- include('../partials/footer') %>
