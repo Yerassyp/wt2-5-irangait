@@ -1,0 +1,181 @@
+<%- include('../partials/header') %>
+
+<%
+  const sortLabels = {
+    startsAt: 'Start Date',
+    price: 'Price',
+    capacity: 'Capacity',
+    title: 'Title',
+  };
+  const activeFilters = filters || {};
+%>
+
+<section class="page-header page-header-row">
+  <div>
+    <p class="eyebrow">Variant 5 &middot; Catalog</p>
+    <h1>Events</h1>
+    <p class="page-description">
+      Browse, filter, sort, and manage scheduled events across Kazakhstan.
+    </p>
+  </div>
+  <a class="btn btn-primary" href="/events/new">+ Add Event</a>
+</section>
+
+<% if (flashMessage) { %>
+  <div class="success-banner" role="status">
+    <%= flashMessage %>
+  </div>
+<% } %>
+
+<section class="card">
+  <h2>Search &amp; Filter</h2>
+  <form action="/events" method="GET">
+    <% if (activeFilters.limit) { %>
+      <input type="hidden" name="limit" value="<%= activeFilters.limit %>">
+    <% } %>
+
+    <div class="filter-grid">
+      <div class="field-group">
+        <label for="filter-q">Search</label>
+        <input
+          id="filter-q"
+          name="q"
+          type="search"
+          placeholder="Title, city, or venue"
+          value="<%= activeFilters.q || '' %>"
+        >
+      </div>
+
+      <div class="field-group">
+        <label for="filter-category">Category</label>
+        <select id="filter-category" name="category">
+          <option value="" <%= !activeFilters.category ? 'selected' : '' %>>All categories</option>
+          <% for (const cat of categories) { %>
+            <option value="<%= cat %>" <%= activeFilters.category === cat ? 'selected' : '' %>>
+              <%= cat.charAt(0).toUpperCase() + cat.slice(1) %>
+            </option>
+          <% } %>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label for="filter-sort">Sort by</label>
+        <select id="filter-sort" name="sort">
+          <% for (const field of sortFields) { %>
+            <option value="<%= field %>" <%= activeFilters.sort === field ? 'selected' : '' %>>
+              <%= sortLabels[field] || field %>
+            </option>
+          <% } %>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label for="filter-order">Order</label>
+        <select id="filter-order" name="order">
+          <% for (const dir of orders) { %>
+            <option value="<%= dir %>" <%= activeFilters.order === dir ? 'selected' : '' %>>
+              <%= dir === 'asc' ? 'Ascending' : 'Descending' %>
+            </option>
+          <% } %>
+        </select>
+      </div>
+    </div>
+
+    <div class="filter-actions">
+      <span class="hint"><%= total %> <%= total === 1 ? 'event' : 'events' %> found</span>
+      <div class="filter-buttons">
+        <button class="btn btn-primary btn-sm" type="submit">Apply Filters</button>
+        <a class="btn btn-outline-primary btn-sm" href="/events">Reset</a>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-header-row">
+    <h2>Scheduled Events</h2>
+    <% if (pagination && pagination.totalItems > 0) { %>
+      <span class="hint">Showing <%= pagination.startItem %>&ndash;<%= pagination.endItem %> of <%= pagination.totalItems %></span>
+    <% } %>
+  </div>
+
+  <% if (events.length === 0) { %>
+    <div class="empty-state">
+      <p>No events match your current search or filter criteria.</p>
+      <div class="btn-row" style="justify-content: center; margin-top: 0;">
+        <a class="btn btn-outline-primary btn-sm" href="/events">Clear Filters</a>
+        <a class="btn btn-primary btn-sm" href="/events/new">Create Event</a>
+      </div>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Category</th>
+            <th>Starts At</th>
+            <th>City</th>
+            <th>Price</th>
+            <th>Capacity</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% for (const event of events) { %>
+            <tr>
+              <td>
+                <a class="table-link" href="/events/<%= event.id %>"><%= event.title %></a>
+                <span class="table-sub"><%= event.venue %></span>
+              </td>
+              <td>
+                <span class="category-badge badge-<%= event.category %>"><%= event.category %></span>
+              </td>
+              <td class="text-nowrap"><%= formatEventDate(event.startsAt) %></td>
+              <td><%= event.city %></td>
+              <td class="text-nowrap"><%= formatEventPrice(event.price) %></td>
+              <td class="text-nowrap"><%= event.capacity %></td>
+              <td>
+                <div class="actions-cell">
+                  <a class="btn btn-outline-primary btn-sm" href="/events/<%= event.id %>">View</a>
+                  <a class="btn btn-outline-primary btn-sm" href="/events/<%= event.id %>/edit">Edit</a>
+                  <form
+                    class="inline-form"
+                    action="/events/<%= event.id %>/delete"
+                    method="POST"
+                    data-confirm="Delete event <%= event.title %>?"
+                  >
+                    <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+
+  <% if (pagination && pagination.totalItems > 0) { %>
+    <nav class="pagination" aria-label="Pagination">
+      <p class="pagination-info">
+        Page <%= pagination.page %> of <%= pagination.totalPages %> &middot; <%= pagination.totalItems %> total
+      </p>
+      <div class="pagination-links">
+        <% if (pagination.hasPrev) { %>
+          <a class="btn btn-outline-primary btn-sm" href="<%= pagination.prevUrl %>">&larr; Previous</a>
+        <% } else { %>
+          <span class="btn btn-disabled btn-sm" aria-disabled="true">&larr; Previous</span>
+        <% } %>
+
+        <% if (pagination.hasNext) { %>
+          <a class="btn btn-outline-primary btn-sm" href="<%= pagination.nextUrl %>">Next &rarr;</a>
+        <% } else { %>
+          <span class="btn btn-disabled btn-sm" aria-disabled="true">Next &rarr;</span>
+        <% } %>
+      </div>
+    </nav>
+  <% } %>
+</section>
+
+<%- include('../partials/footer') %>
