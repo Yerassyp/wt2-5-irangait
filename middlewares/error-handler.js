@@ -1,5 +1,7 @@
 import {
+  BadGatewayError,
   ConflictError,
+  GatewayTimeoutError,
   NotFoundError,
   ValidationError,
 } from '../lib/errors.js';
@@ -10,7 +12,7 @@ function isApiRequest(req) {
   return url === '/api' || url.startsWith('/api/') || url.startsWith('/api?');
 }
 
-function resolveErrorDetails(err) {
+function resolveErrorDetails(err, req) {
   if (err instanceof ValidationError || err?.code === 'ValidationError') {
     return {
       statusCode: 400,
@@ -41,6 +43,81 @@ function resolveErrorDetails(err) {
     };
   }
 
+  if (err instanceof BadGatewayError || err?.code === 'BadGateway') {
+    return {
+      statusCode: 502,
+      code: 'BadGateway',
+      title: 'Bad Gateway',
+      message: err.message || 'Upstream service failed.',
+      errors: {},
+    };
+  }
+
+  if (err instanceof GatewayTimeoutError || err?.code === 'GatewayTimeout') {
+    return {
+      statusCode: 504,
+      code: 'GatewayTimeout',
+      title: 'Gateway Timeout',
+      message: err.message || 'Upstream service timed out.',
+      errors: {},
+    };
+  }
+
+  if (err?.code === '23505') {
+    return {
+      statusCode: 409,
+      code: 'ConflictError',
+      title: 'Conflict',
+      message: 'A record with the same unique value already exists.',
+      errors: {},
+      isDatabaseError: true,
+    };
+  }
+
+  if (err?.code === '23503') {
+    if (req?.method === 'DELETE') {
+      return {
+        statusCode: 409,
+        code: 'ConflictError',
+        title: 'Conflict',
+        message: 'Cannot delete this record because it is referenced by other records.',
+        errors: {},
+        isDatabaseError: true,
+      };
+    }
+
+    return {
+      statusCode: 400,
+      code: 'ValidationError',
+      title: 'Bad Request',
+      message: 'Referenced record does not exist.',
+      errors: {},
+      isDatabaseError: true,
+    };
+  }
+
+  if (err?.code === '23514') {
+    return {
+      statusCode: 400,
+      code: 'ValidationError',
+      title: 'Validation Error',
+      message: 'One or more values violate database constraints.',
+      errors: {},
+      isDatabaseError: true,
+    };
+  }
+
+  if (err?.code === '22P02') {
+    return {
+      statusCode: 400,
+      code: 'ValidationError',
+      title: 'Bad Request',
+      message: 'Invalid input syntax or identifier format.',
+      errors: {},
+      isDatabaseError: true,
+    };
+  }
+
   if (err?.type === 'entity.parse.failed') {
     return {
       statusCode: 400,
@@ -65,9 +142,15 @@ export function errorHandler(err, req, res, next) {
     return next(err);
   }
 
-  const details = resolveErrorDetails(err);
+  const details = resolveErrorDetails(err, req);
 
-  if (details.statusCode === 500) {
+  if (details.isDatabaseError) {
+    console.error(
+      `[PostgreSQL ${err.code}] table=${err.table || 'n/a'} constraint=${err.constraint || 'n/a'} detail=${err.detail || 'n/a'} message=${err.message || 'n/a'}`,
+    );
+  } else if (details.statusCode === 502 || details.statusCode === 504) {
+    console.error(`[${details.code}] ${err?.message || err}`);
+  } else if (details.statusCode === 500) {
     console.error(err?.stack || err);
   }
 
