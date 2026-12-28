@@ -1,13 +1,14 @@
 # AI Usage Disclosure
 
 - **Student:** Yerassyl Irangait (ID: 251743)
-- **Course / Assignment:** Web Technologies 2 (Back End) — Assignment 2 (Variant 5: Event Ticketing)
+- **Course / Assignment:** Web Technologies 2 (Back End) — Assignment 3 (Variant 5: Event Ticketing)
 - **AI Tool:** Google Gemini
 
 ## Usage Summary
-- **Reference & Patterns:** Used Gemini to look up Express 5 and EJS syntax patterns, review MVC layer boundaries (routes, controllers, services, repository), and refine validation middleware edge cases.
-- **Testing & Debugging:** Consulted Gemini when structuring Supertest integration checks and verifying local edge cases with `curl.exe`.
+Google Gemini was used as a supporting development tool during this assignment for:
+- reviewing and refining PostgreSQL schema design, parameterized queries, and transaction logic;
+- troubleshooting PostgreSQL error-code handling and structuring external API integration helpers;
+- drafting boilerplate for EJS views, integration tests, and documentation updates.
 
-## Student Verification
-- Designed and integrated all files locally while keeping the A1 `lib/calculator.js` module and its unit tests unchanged.
-- Verified imports before removing unused A1 files, tested page routes and JSON endpoints with `node --test` and `curl.exe`, and resolved a missing `public/js/app.js` reference caught during testing.
+## Verification
+All generated suggestions were reviewed, adapted to Variant 5, and tested locally against PostgreSQL 18.1 and live external APIs. During testing, I identified and resolved the PostgreSQL 18 `ON DELETE RESTRICT` SQLSTATE mismatch (`23001` vs `23503`), validated live date/holiday edge cases via `curl.exe`, and verified all automated checks (`npm test`: 9/9 passed, `npm run test:api`: 12/12 passed).
