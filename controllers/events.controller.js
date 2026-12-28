@@ -1,3 +1,4 @@
+import { getEventExternalContext } from '../services/external-api.client.js';
 import {
   ALLOWED_ORDERS,
   ALLOWED_SORT_FIELDS,
@@ -239,4 +240,87 @@ export async function createTicketApi(req, res) {
 export async function revenueReportApi(req, res) {
   const rows = await getRevenueReport(req.query);
   return res.status(200).json(rows);
+}
+
+export async function eventContextApi(req, res) {
+  const event = await getEventDetails(req.params.id);
+  const external = await getEventExternalContext(event);
+  return res.status(200).json({
+    event,
+    weather: external.weather,
+    holiday: external.holiday,
+  });
+}
+
+export async function showEventPageWithContext(req, res) {
+  const event = await getEventDetails(req.params.id);
+  const external = await getEventExternalContext(event);
+  const msgKey = typeof req.query.msg === 'string' ? req.query.msg : '';
+  const flashMessages = {
+    created: 'Event created successfully.',
+    updated: 'Event updated successfully.',
+    'ticket-purchased': 'Ticket purchased successfully.',
+  };
+
+  return res.status(200).render('events/show', {
+    pageTitle: event.title,
+    activeNav: 'events',
+    event,
+    tickets: event.tickets || [],
+    weather: external.weather,
+    holiday: external.holiday,
+    flashMessage: flashMessages[msgKey] || '',
+    ticketErrors: {},
+    ticketValues: {},
+    formatEventDate,
+    formatEventPrice,
+  });
+}
+
+export async function purchaseTicketFromPage(req, res, next) {
+  try {
+    await buyTicket(req.params.id, req.validated);
+    return res.redirect(303, `/events/${req.params.id}?msg=ticket-purchased`);
+  } catch (err) {
+    if (err?.code === 'ConflictError' || err?.code === '23505') {
+      const event = await getEventDetails(req.params.id);
+      const external = await getEventExternalContext(event);
+      return res.status(409).render('events/show', {
+        pageTitle: event.title,
+        activeNav: 'events',
+        event,
+        tickets: event.tickets || [],
+        weather: external.weather,
+        holiday: external.holiday,
+        flashMessage: '',
+        ticketErrors: err.errors && Object.keys(err.errors).length > 0
+          ? err.errors
+          : { seat: 'This seat is already taken for this event.' },
+        ticketValues: req.body || {},
+        formatEventDate,
+        formatEventPrice,
+      });
+    }
+    return next(err);
+  }
+}
+
+export async function revenueReportPage(req, res) {
+  const rows = await getRevenueReport(req.query);
+  const totalTickets = rows.reduce((sum, r) => sum + r.ticketsSold, 0);
+  const totalRevenue = rows.reduce((sum, r) => sum + r.revenue, 0);
+
+  return res.status(200).render('events/report', {
+    pageTitle: 'Revenue Report',
+    activeNav: 'report',
+    rows,
+    totalTickets,
+    totalRevenue,
+    filters: {
+      from: typeof req.query.from === 'string' ? req.query.from : '',
+      to: typeof req.query.to === 'string' ? req.query.to : '',
+    },
+    formatEventDate,
+    formatEventPrice,
+  });
 }

@@ -1,0 +1,50 @@
+<%- include('../partials/header') %>
+
+<section class="card">
+  <h1>Revenue Report</h1>
+
+  <form method="GET" action="/reports/revenue" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin-bottom: 1rem;">
+    <label>
+      From
+      <input type="date" name="from" value="<%= filters.from %>">
+    </label>
+    <label>
+      To
+      <input type="date" name="to" value="<%= filters.to %>">
+    </label>
+    <button type="submit">Apply Filter</button>
+    <a href="/reports/revenue">Reset</a>
+  </form>
+
+  <p>
+    <strong>Total tickets sold:</strong> <%= totalTickets %> ·
+    <strong>Total revenue:</strong> <%= formatEventPrice(totalRevenue) %>
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Event</th>
+        <th>City / Venue</th>
+        <th>Starts At</th>
+        <th>Tickets Sold</th>
+        <th>Revenue</th>
+        <th>Avg Ticket Price</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% rows.forEach((row) => { %>
+        <tr>
+          <td><a href="/events/<%= row.eventId %>"><%= row.title %></a></td>
+          <td><%= row.city %> — <%= row.venue %></td>
+          <td><%= formatEventDate(row.startsAt) %></td>
+          <td><%= row.ticketsSold %></td>
+          <td><%= formatEventPrice(row.revenue) %></td>
+          <td><%= formatEventPrice(row.avgTicketPrice) %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</section>
+
+<%- include('../partials/footer') %>

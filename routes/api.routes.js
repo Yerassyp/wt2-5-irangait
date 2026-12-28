@@ -9,12 +9,14 @@ import {
   revenueReportApi,
   showEventApi,
   updateEventApi,
+  eventContextApi
 } from '../controllers/events.controller.js';
 import { validate } from '../middlewares/validate.js';
 import { eventApiSchema, ticketSchema } from '../services/events.service.js';
 
 const router = Router();
 
+router.get('/events/:id/context', eventContextApi);
 router.get('/events', listEventsApi);
 router.get('/events/:id', showEventApi);
 router.post('/events', validate(eventApiSchema), createEventApi);
