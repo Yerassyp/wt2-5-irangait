@@ -74,6 +74,17 @@ function resolveErrorDetails(err, req) {
     };
   }
 
+  if (err?.code === '23001') {
+    return {
+      statusCode: 409,
+      code: 'ConflictError',
+      title: 'Conflict',
+      message: 'Cannot delete this record because it is referenced by other records.',
+      errors: {},
+      isDatabaseError: true,
+    };
+  }
+
   if (err?.code === '23503') {
     if (req?.method === 'DELETE') {
       return {

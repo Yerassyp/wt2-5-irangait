@@ -2,10 +2,16 @@ import {
   ALLOWED_ORDERS,
   ALLOWED_SORT_FIELDS,
   EVENT_CATEGORIES,
+  buyTicket,
   createEvent as createEventRecord,
+  createEventApi as createEventApiRecord,
   deleteEvent as deleteEventRecord,
+  getEventDetails,
+  getEventTickets,
+  getRevenueReport,
   listEvents,
   updateEvent as updateEventRecord,
+  updateEventApi as updateEventApiRecord,
 } from '../services/events.service.js';
 
 const FLASH_MESSAGES = Object.freeze({
@@ -122,8 +128,16 @@ export async function listEventsPage(req, res) {
 }
 
 export async function listEventsApi(req, res) {
-  const result = await listEvents(req.query, { paginateByDefault: false });
-  return res.status(200).json(result.items);
+  const result = await listEvents(req.query, { paginateByDefault: true });
+
+  return res.status(200).json({
+    data: result.items,
+    meta: {
+      page: result.pagination.page,
+      limit: result.pagination.limit,
+      total: result.total,
+    },
+  });
 }
 
 export function newEventPage(req, res) {
@@ -145,6 +159,11 @@ export async function createEvent(req, res) {
   return res.redirect(303, `/events/${created.id}?msg=created`);
 }
 
+export async function createEventApi(req, res) {
+  const created = await createEventApiRecord(req.validated);
+  return res.status(201).location(`/api/events/${created.id}`).json(created);
+}
+
 export function showEventPage(req, res) {
   const msgKey = typeof req.query.msg === 'string' ? req.query.msg : '';
   const flashMessage = FLASH_MESSAGES.show[msgKey] || '';
@@ -159,8 +178,9 @@ export function showEventPage(req, res) {
   });
 }
 
-export function showEventApi(req, res) {
-  return res.status(200).json(req.item);
+export async function showEventApi(req, res) {
+  const event = await getEventDetails(req.params.id);
+  return res.status(200).json(event);
 }
 
 export function editEventPage(req, res) {
@@ -191,7 +211,32 @@ export async function updateEvent(req, res) {
   return res.redirect(303, `/events/${updated.id}?msg=updated`);
 }
 
+export async function updateEventApi(req, res) {
+  const updated = await updateEventApiRecord(req.params.id, req.validated);
+  return res.status(200).json(updated);
+}
+
 export async function deleteEvent(req, res) {
   await deleteEventRecord(req.item.id);
   return res.redirect(303, '/events?msg=deleted');
+}
+
+export async function deleteEventApi(req, res) {
+  await deleteEventRecord(req.params.id);
+  return res.status(204).end();
+}
+
+export async function listEventTicketsApi(req, res) {
+  const tickets = await getEventTickets(req.params.id);
+  return res.status(200).json(tickets);
+}
+
+export async function createTicketApi(req, res) {
+  const created = await buyTicket(req.params.id, req.validated);
+  return res.status(201).json(created);
+}
+
+export async function revenueReportApi(req, res) {
+  const rows = await getRevenueReport(req.query);
+  return res.status(200).json(rows);
 }
