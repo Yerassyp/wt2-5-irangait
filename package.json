@@ -1,13 +1,15 @@
 {
   "name": "wt2-5-irangait",
   "version": "1.0.0",
-  "description": "Event Ticketing Web Application - Assignment 2 (Express 5 + EJS MVC, Web Technologies 2)",
+  "description": "Event Ticketing Web Application - Assignment 3 (Express 5 + EJS + PostgreSQL, Web Technologies 2)",
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "test": "node --test"
+    "start": "node --env-file=.env server.js",
+    "dev": "node --env-file=.env --watch server.js",
+    "db:setup": "node --env-file=.env scripts/db-setup.js",
+    "test": "node --test tests/calculator.test.js",
+    "test:api": "node --env-file=.env --test tests/api.test.js"
   },
   "keywords": [
     "nodejs",
@@ -15,16 +17,19 @@
     "ejs",
     "mvc",
     "esm",
+    "postgresql",
+    "pg",
     "event-ticketing"
   ],
   "author": "Yerassyl Irangait (251743)",
   "license": "ISC",
   "dependencies": {
     "ejs": "^7.0.2",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20.6.0"
   },
   "devDependencies": {
     "supertest": "^7.3.2"
