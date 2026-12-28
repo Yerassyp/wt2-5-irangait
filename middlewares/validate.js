@@ -3,6 +3,11 @@ import { ValidationError } from '../lib/errors.js';
 const ISO_DATE_RE =
   /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function isBlank(raw) {
   return raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '');
 }
@@ -125,6 +130,29 @@ export function validateInput(rawInput = {}, schema = {}) {
           errors[field] = `${label} must be a valid date and time.`;
         } else {
           values[field] = trimmed;
+        }
+        break;
+      }
+
+      case 'uuid': {
+        const trimmed = String(raw).trim();
+        if (!UUID_RE.test(trimmed)) {
+          errors[field] = `${label} must be a valid UUID.`;
+        } else {
+          values[field] = trimmed.toLowerCase();
+        }
+        break;
+      }
+
+      case 'email': {
+        const trimmed = String(raw).trim();
+        const maxLen = rule.max ?? 254;
+        if (trimmed.length > maxLen) {
+          errors[field] = `${label} must be at most ${maxLen} characters.`;
+        } else if (!EMAIL_RE.test(trimmed)) {
+          errors[field] = `${label} must be a valid email address.`;
+        } else {
+          values[field] = trimmed.toLowerCase();
         }
         break;
       }

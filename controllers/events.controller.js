@@ -1,11 +1,18 @@
+import { getEventExternalContext } from '../services/external-api.client.js';
 import {
   ALLOWED_ORDERS,
   ALLOWED_SORT_FIELDS,
   EVENT_CATEGORIES,
+  buyTicket,
   createEvent as createEventRecord,
+  createEventApi as createEventApiRecord,
   deleteEvent as deleteEventRecord,
+  getEventDetails,
+  getEventTickets,
+  getRevenueReport,
   listEvents,
   updateEvent as updateEventRecord,
+  updateEventApi as updateEventApiRecord,
 } from '../services/events.service.js';
 
 const FLASH_MESSAGES = Object.freeze({
@@ -122,8 +129,16 @@ export async function listEventsPage(req, res) {
 }
 
 export async function listEventsApi(req, res) {
-  const result = await listEvents(req.query, { paginateByDefault: false });
-  return res.status(200).json(result.items);
+  const result = await listEvents(req.query, { paginateByDefault: true });
+
+  return res.status(200).json({
+    data: result.items,
+    meta: {
+      page: result.pagination.page,
+      limit: result.pagination.limit,
+      total: result.total,
+    },
+  });
 }
 
 export function newEventPage(req, res) {
@@ -145,6 +160,11 @@ export async function createEvent(req, res) {
   return res.redirect(303, `/events/${created.id}?msg=created`);
 }
 
+export async function createEventApi(req, res) {
+  const created = await createEventApiRecord(req.validated);
+  return res.status(201).location(`/api/events/${created.id}`).json(created);
+}
+
 export function showEventPage(req, res) {
   const msgKey = typeof req.query.msg === 'string' ? req.query.msg : '';
   const flashMessage = FLASH_MESSAGES.show[msgKey] || '';
@@ -159,8 +179,9 @@ export function showEventPage(req, res) {
   });
 }
 
-export function showEventApi(req, res) {
-  return res.status(200).json(req.item);
+export async function showEventApi(req, res) {
+  const event = await getEventDetails(req.params.id);
+  return res.status(200).json(event);
 }
 
 export function editEventPage(req, res) {
@@ -191,7 +212,115 @@ export async function updateEvent(req, res) {
   return res.redirect(303, `/events/${updated.id}?msg=updated`);
 }
 
+export async function updateEventApi(req, res) {
+  const updated = await updateEventApiRecord(req.params.id, req.validated);
+  return res.status(200).json(updated);
+}
+
 export async function deleteEvent(req, res) {
   await deleteEventRecord(req.item.id);
   return res.redirect(303, '/events?msg=deleted');
+}
+
+export async function deleteEventApi(req, res) {
+  await deleteEventRecord(req.params.id);
+  return res.status(204).end();
+}
+
+export async function listEventTicketsApi(req, res) {
+  const tickets = await getEventTickets(req.params.id);
+  return res.status(200).json(tickets);
+}
+
+export async function createTicketApi(req, res) {
+  const created = await buyTicket(req.params.id, req.validated);
+  return res.status(201).json(created);
+}
+
+export async function revenueReportApi(req, res) {
+  const rows = await getRevenueReport(req.query);
+  return res.status(200).json(rows);
+}
+
+export async function eventContextApi(req, res) {
+  const event = await getEventDetails(req.params.id);
+  const external = await getEventExternalContext(event);
+  return res.status(200).json({
+    event,
+    weather: external.weather,
+    holiday: external.holiday,
+  });
+}
+
+export async function showEventPageWithContext(req, res) {
+  const event = await getEventDetails(req.params.id);
+  const external = await getEventExternalContext(event);
+  const msgKey = typeof req.query.msg === 'string' ? req.query.msg : '';
+  const flashMessages = {
+    created: 'Event created successfully.',
+    updated: 'Event updated successfully.',
+    'ticket-purchased': 'Ticket purchased successfully.',
+  };
+
+  return res.status(200).render('events/show', {
+    pageTitle: event.title,
+    activeNav: 'events',
+    event,
+    tickets: event.tickets || [],
+    weather: external.weather,
+    holiday: external.holiday,
+    flashMessage: flashMessages[msgKey] || '',
+    ticketErrors: {},
+    ticketValues: {},
+    formatEventDate,
+    formatEventPrice,
+  });
+}
+
+export async function purchaseTicketFromPage(req, res, next) {
+  try {
+    await buyTicket(req.params.id, req.validated);
+    return res.redirect(303, `/events/${req.params.id}?msg=ticket-purchased`);
+  } catch (err) {
+    if (err?.code === 'ConflictError' || err?.code === '23505') {
+      const event = await getEventDetails(req.params.id);
+      const external = await getEventExternalContext(event);
+      return res.status(409).render('events/show', {
+        pageTitle: event.title,
+        activeNav: 'events',
+        event,
+        tickets: event.tickets || [],
+        weather: external.weather,
+        holiday: external.holiday,
+        flashMessage: '',
+        ticketErrors: err.errors && Object.keys(err.errors).length > 0
+          ? err.errors
+          : { seat: 'This seat is already taken for this event.' },
+        ticketValues: req.body || {},
+        formatEventDate,
+        formatEventPrice,
+      });
+    }
+    return next(err);
+  }
+}
+
+export async function revenueReportPage(req, res) {
+  const rows = await getRevenueReport(req.query);
+  const totalTickets = rows.reduce((sum, r) => sum + r.ticketsSold, 0);
+  const totalRevenue = rows.reduce((sum, r) => sum + r.revenue, 0);
+
+  return res.status(200).render('events/report', {
+    pageTitle: 'Revenue Report',
+    activeNav: 'report',
+    rows,
+    totalTickets,
+    totalRevenue,
+    filters: {
+      from: typeof req.query.from === 'string' ? req.query.from : '',
+      to: typeof req.query.to === 'string' ? req.query.to : '',
+    },
+    formatEventDate,
+    formatEventPrice,
+  });
 }

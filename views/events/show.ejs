@@ -83,3 +83,98 @@
 </section>
 
 <%- include('../partials/footer') %>
+
+<section class="card" style="margin-top: 1.5rem;">
+  <h2>Weather &amp; Public Holiday Context</h2>
+  <div style="display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
+    <div>
+      <h3>Weather (<%= weather.city || event.city %>)</h3>
+      <% if (weather.available && weather.kind === 'forecast') { %>
+        <p><strong><%= weather.condition %></strong> (daily forecast for <%= weather.eventDate %>)</p>
+        <p>Min: <%= weather.temperatureMinC %> °C / Max: <%= weather.temperatureMaxC %> °C</p>
+        <% if (weather.precipitationProbabilityPct !== null) { %>
+          <p>Precipitation probability: <%= weather.precipitationProbabilityPct %>%</p>
+        <% } %>
+      <% } else if (weather.available && weather.kind === 'current') { %>
+        <p><strong><%= weather.condition %></strong> — <%= weather.currentTemperatureC %> °C</p>
+        <p>Humidity: <%= weather.relativeHumidityPct %>% · Wind: <%= weather.windSpeedKmh %> km/h</p>
+        <% if (weather.observedAt) { %>
+          <p style="font-size: 0.9rem; opacity: 0.85;">
+            Observed: <%= weather.observedAt %> (<%= weather.timezoneAbbreviation || weather.timeZone %>)
+          </p>
+        <% } %>
+      <% } else { %>
+        <p>Weather data is temporarily unavailable: <%= weather.message || 'Unknown error' %></p>
+      <% } %>
+      <% if (weather.note) { %>
+        <p style="font-size: 0.85rem; opacity: 0.8;"><%= weather.note %></p>
+      <% } %>
+    </div>
+
+    <div>
+      <h3>Public Holiday (<%= holiday.countryCode || 'KZ' %>)</h3>
+      <% if (!holiday.available) { %>
+        <p>Holiday data is temporarily unavailable: <%= holiday.message || 'Unknown error' %></p>
+      <% } else if (holiday.isPublicHoliday && holiday.holiday) { %>
+        <p><strong><%= holiday.holiday.name %></strong>
+          <% if (holiday.holiday.localName && holiday.holiday.localName !== holiday.holiday.name) { %>
+            (<%= holiday.holiday.localName %>)
+          <% } %>
+        </p>
+        <p>Date: <%= holiday.eventDate %></p>
+      <% } else { %>
+        <p>No public holiday on <%= holiday.eventDate %>.</p>
+      <% } %>
+      <% if (holiday.note) { %>
+        <p style="font-size: 0.85rem; opacity: 0.8;"><%= holiday.note %></p>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<section class="card" style="margin-top: 1.5rem;">
+  <h2>Tickets (<%= tickets.length %> / <%= event.capacity %>)</h2>
+  <% if (tickets.length === 0) { %>
+    <p>No tickets sold yet.</p>
+  <% } else { %>
+    <table>
+      <thead>
+        <tr>
+          <th>Seat</th>
+          <th>Buyer Email</th>
+          <th>Price Paid</th>
+          <th>Purchased</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% tickets.forEach((ticket) => { %>
+          <tr>
+            <td><%= ticket.seat %></td>
+            <td><%= ticket.buyerEmail %></td>
+            <td><%= formatEventPrice(ticket.pricePaid) %></td>
+            <td><%= formatEventDate(ticket.createdAt) %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+
+  <h3 style="margin-top: 1.25rem;">Buy a Ticket</h3>
+  <form method="POST" action="/events/<%= event.id %>/tickets" style="display: grid; gap: 0.75rem; max-width: 420px;">
+    <label>
+      Buyer email
+      <input type="email" name="buyerEmail" required value="<%= ticketValues.buyerEmail || '' %>">
+      <% if (ticketErrors.buyerEmail) { %><span class="field-error"><%= ticketErrors.buyerEmail %></span><% } %>
+    </label>
+    <label>
+      Seat
+      <input type="text" name="seat" required maxlength="20" placeholder="A-15" value="<%= ticketValues.seat || '' %>">
+      <% if (ticketErrors.seat) { %><span class="field-error"><%= ticketErrors.seat %></span><% } %>
+    </label>
+    <label>
+      Price paid (optional, defaults to event price)
+      <input type="number" name="pricePaid" min="0" step="0.01" value="<%= ticketValues.pricePaid ?? '' %>">
+    </label>
+    <button type="submit">Purchase Ticket</button>
+  </form>
+</section>
