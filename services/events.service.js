@@ -1,5 +1,8 @@
+import pool from '../db/pool.js';
 import * as eventsRepository from '../models/events.repository.js';
-import { ConflictError, NotFoundError, ValidationError } from '../lib/errors.js';
+import * as ticketsRepository from '../models/tickets.repository.js';
+import * as venuesRepository from '../models/venues.repository.js';
+import { NotFoundError, ValidationError } from '../lib/errors.js';
 
 export const EVENT_CATEGORIES = Object.freeze([
   'concert',
@@ -25,6 +28,9 @@ export const DEFAULT_PAGE = 1;
 export const DEFAULT_LIMIT = 5;
 export const MAX_LIMIT = 50;
 
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+// Schema for A2 HTML forms (/events/new, /events/:id/edit) that send city and venue names
 export const eventSchema = Object.freeze({
   title: Object.freeze({
     type: 'string',
@@ -74,8 +80,76 @@ export const eventSchema = Object.freeze({
   }),
 });
 
+// Schema for JSON API (POST /api/events, PUT /api/events/:id) that references venueId directly
+export const eventApiSchema = Object.freeze({
+  venueId: Object.freeze({
+    type: 'uuid',
+    required: true,
+    label: 'Venue ID',
+  }),
+  title: Object.freeze({
+    type: 'string',
+    required: true,
+    min: 2,
+    max: 120,
+    label: 'Title',
+  }),
+  category: Object.freeze({
+    type: 'enum',
+    required: true,
+    values: EVENT_CATEGORIES,
+    label: 'Category',
+  }),
+  startsAt: Object.freeze({
+    type: 'date',
+    required: true,
+    label: 'Start date and time',
+  }),
+  price: Object.freeze({
+    type: 'number',
+    required: true,
+    min: 0,
+    max: 10_000_000,
+    label: 'Price',
+  }),
+  capacity: Object.freeze({
+    type: 'integer',
+    required: true,
+    min: 1,
+    max: 100_000,
+    label: 'Capacity',
+  }),
+});
+
+export const ticketSchema = Object.freeze({
+  buyerEmail: Object.freeze({
+    type: 'email',
+    required: true,
+    max: 254,
+    label: 'Buyer email',
+  }),
+  seat: Object.freeze({
+    type: 'string',
+    required: true,
+    min: 1,
+    max: 20,
+    label: 'Seat',
+  }),
+  pricePaid: Object.freeze({
+    type: 'number',
+    required: false,
+    min: 0,
+    max: 10_000_000,
+    label: 'Price paid',
+  }),
+});
+
 function isBlank(raw) {
   return raw === undefined || raw === null || String(raw).trim() === '';
+}
+
+function toIsoString(value) {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
 function parsePositiveInt(raw) {
@@ -90,11 +164,30 @@ function parsePositiveInt(raw) {
   return Number.isSafeInteger(num) && num >= 1 ? num : null;
 }
 
-function buildSlotKey(city, venue, startsAt) {
-  const normalizedCity = String(city).trim().toLowerCase();
-  const normalizedVenue = String(venue).trim().toLowerCase();
-  const timestamp = Date.parse(startsAt);
-  return `${normalizedCity}|${normalizedVenue}|${timestamp}`;
+function parseDateOnly(raw) {
+  if (Array.isArray(raw) || typeof raw !== 'string') {
+    return null;
+  }
+  const trimmed = raw.trim();
+  const match = DATE_ONLY_RE.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return { value: trimmed, date };
 }
 
 function parseListQuery(rawQuery = {}, paginateByDefault = true) {
@@ -186,8 +279,9 @@ function parseListQuery(rawQuery = {}, paginateByDefault = true) {
   return { q, category, sort, order, page, limit, shouldPaginate };
 }
 
-function normalizeEventData(payload = {}) {
-  const startsAtRaw = typeof payload.startsAt === 'string' ? payload.startsAt.trim() : payload.startsAt;
+function normalizeStartsAt(startsAtInput) {
+  const startsAtRaw =
+    typeof startsAtInput === 'string' ? startsAtInput.trim() : startsAtInput;
   const startsAtMs = Date.parse(startsAtRaw);
 
   if (!Number.isFinite(startsAtMs)) {
@@ -196,12 +290,27 @@ function normalizeEventData(payload = {}) {
     });
   }
 
+  return new Date(startsAtMs).toISOString();
+}
+
+function normalizeFormEventData(payload = {}) {
   return {
     title: String(payload.title).trim(),
     category: String(payload.category).trim().toLowerCase(),
-    startsAt: new Date(startsAtMs).toISOString(),
+    startsAt: normalizeStartsAt(payload.startsAt),
     city: String(payload.city).trim(),
     venue: String(payload.venue).trim(),
+    price: Number(payload.price),
+    capacity: Number(payload.capacity),
+  };
+}
+
+function normalizeApiEventData(payload = {}) {
+  return {
+    venueId: String(payload.venueId).trim().toLowerCase(),
+    title: String(payload.title).trim(),
+    category: String(payload.category).trim().toLowerCase(),
+    startsAt: normalizeStartsAt(payload.startsAt),
     price: Number(payload.price),
     capacity: Number(payload.capacity),
   };
@@ -215,76 +324,24 @@ function assertStartsAtInFuture(isoDate) {
   }
 }
 
-async function assertUniqueSlot(candidate, excludeId = null) {
-  const events = await eventsRepository.findAll();
-  const targetKey = buildSlotKey(candidate.city, candidate.venue, candidate.startsAt);
-
-  const conflict = events.find(
-    (event) =>
-      event.id !== excludeId &&
-      buildSlotKey(event.city, event.venue, event.startsAt) === targetKey,
-  );
-
-  if (conflict) {
-    throw new ConflictError(
-      'An event is already scheduled at this city, venue, and start time.',
-      {
-        startsAt: `Slot conflict: "${conflict.title}" is already booked at ${conflict.venue} (${conflict.city}) at this time.`,
-      },
-    );
-  }
-}
-
 export async function listEvents(rawQuery = {}, { paginateByDefault = true } = {}) {
   const { q, category, sort, order, page, limit, shouldPaginate } = parseListQuery(
     rawQuery,
     paginateByDefault,
   );
 
-  const allEvents = await eventsRepository.findAll();
-  const searchTerm = q.toLowerCase();
-
-  const filtered = allEvents.filter((event) => {
-    if (category && event.category !== category) {
-      return false;
-    }
-
-    if (searchTerm) {
-      const haystack = `${event.title} ${event.city} ${event.venue}`.toLowerCase();
-      if (!haystack.includes(searchTerm)) {
-        return false;
-      }
-    }
-
-    return true;
+  const { items, total: totalItems } = await eventsRepository.findList({
+    q,
+    category,
+    sort,
+    order,
+    page: shouldPaginate ? page : null,
+    limit: shouldPaginate ? limit : null,
   });
-
-  const direction = order === 'desc' ? -1 : 1;
-  filtered.sort((a, b) => {
-    let comparison = 0;
-
-    if (sort === 'startsAt') {
-      comparison = Date.parse(a.startsAt) - Date.parse(b.startsAt);
-    } else if (sort === 'price' || sort === 'capacity') {
-      comparison = Number(a[sort]) - Number(b[sort]);
-    } else {
-      comparison = String(a.title).localeCompare(String(b.title), 'en', {
-        sensitivity: 'base',
-      });
-    }
-
-    if (comparison !== 0) {
-      return comparison * direction;
-    }
-
-    return String(a.id).localeCompare(String(b.id));
-  });
-
-  const totalItems = filtered.length;
 
   if (!shouldPaginate) {
     return {
-      items: filtered,
+      items,
       total: totalItems,
       filters: { q, category, sort, order, page: null, limit: null },
       pagination: null,
@@ -293,7 +350,6 @@ export async function listEvents(rawQuery = {}, { paginateByDefault = true } = {
 
   const totalPages = Math.max(1, Math.ceil(totalItems / limit));
   const offset = (page - 1) * limit;
-  const items = filtered.slice(offset, offset + limit);
   const hasPrev = page > 1;
   const hasNext = page < totalPages;
 
@@ -324,22 +380,68 @@ export async function getEventById(id) {
   return event;
 }
 
+export async function getEventDetails(id) {
+  const event = await eventsRepository.findByIdWithTickets(id);
+  if (!event) {
+    throw new NotFoundError(`Event with id "${id}" was not found.`);
+  }
+  return event;
+}
+
 export async function createEvent(payload) {
-  const normalized = normalizeEventData(payload);
+  const normalized = normalizeFormEventData(payload);
   assertStartsAtInFuture(normalized.startsAt);
-  await assertUniqueSlot(normalized);
+
+  const venue = await venuesRepository.findOrCreateVenue(
+    normalized.city,
+    normalized.venue,
+    normalized.capacity,
+  );
+
+  return eventsRepository.create({
+    venueId: venue.id,
+    title: normalized.title,
+    category: normalized.category,
+    startsAt: normalized.startsAt,
+    price: normalized.price,
+    capacity: normalized.capacity,
+  });
+}
+
+export async function createEventApi(payload) {
+  const normalized = normalizeApiEventData(payload);
+  assertStartsAtInFuture(normalized.startsAt);
   return eventsRepository.create(normalized);
 }
 
 export async function updateEvent(id, payload) {
-  const existing = await eventsRepository.findById(id);
-  if (!existing) {
+  const normalized = normalizeFormEventData(payload);
+  assertStartsAtInFuture(normalized.startsAt);
+
+  const venue = await venuesRepository.findOrCreateVenue(
+    normalized.city,
+    normalized.venue,
+    normalized.capacity,
+  );
+
+  const updated = await eventsRepository.update(id, {
+    venueId: venue.id,
+    title: normalized.title,
+    category: normalized.category,
+    startsAt: normalized.startsAt,
+    price: normalized.price,
+    capacity: normalized.capacity,
+  });
+
+  if (!updated) {
     throw new NotFoundError(`Event with id "${id}" was not found.`);
   }
+  return updated;
+}
 
-  const normalized = normalizeEventData(payload);
+export async function updateEventApi(id, payload) {
+  const normalized = normalizeApiEventData(payload);
   assertStartsAtInFuture(normalized.startsAt);
-  await assertUniqueSlot(normalized, id);
 
   const updated = await eventsRepository.update(id, normalized);
   if (!updated) {
@@ -354,4 +456,107 @@ export async function deleteEvent(id) {
     throw new NotFoundError(`Event with id "${id}" was not found.`);
   }
   return deleted;
+}
+
+export async function getEventTickets(eventId) {
+  const event = await eventsRepository.findById(eventId);
+  if (!event) {
+    throw new NotFoundError(`Event with id "${eventId}" was not found.`);
+  }
+  return ticketsRepository.findByEventId(eventId);
+}
+
+export async function buyTicket(eventId, payload = {}) {
+  return ticketsRepository.createTicketTransaction({
+    eventId,
+    buyerEmail: String(payload.buyerEmail).trim().toLowerCase(),
+    seat: String(payload.seat).trim(),
+    pricePaid:
+      payload.pricePaid !== undefined && payload.pricePaid !== null
+        ? Number(payload.pricePaid)
+        : undefined,
+  });
+}
+
+export async function getRevenueReport(rawQuery = {}) {
+  const errors = {};
+  let fromParsed = null;
+  let toParsed = null;
+
+  if (rawQuery.from !== undefined && !isBlank(rawQuery.from)) {
+    fromParsed = parseDateOnly(rawQuery.from);
+    if (!fromParsed) {
+      errors.from = 'From date must be a valid YYYY-MM-DD date.';
+    }
+  } else if (Array.isArray(rawQuery.from)) {
+    errors.from = 'From date must be a single YYYY-MM-DD date.';
+  }
+
+  if (rawQuery.to !== undefined && !isBlank(rawQuery.to)) {
+    toParsed = parseDateOnly(rawQuery.to);
+    if (!toParsed) {
+      errors.to = 'To date must be a valid YYYY-MM-DD date.';
+    }
+  } else if (Array.isArray(rawQuery.to)) {
+    errors.to = 'To date must be a single YYYY-MM-DD date.';
+  }
+
+  if (fromParsed && toParsed && fromParsed.value > toParsed.value) {
+    errors.range = 'From date must not be after to date.';
+  }
+
+  if (Object.keys(errors).length > 0) {
+    throw new ValidationError('Invalid report query parameters.', errors);
+  }
+
+  const conditions = [];
+  const params = [];
+
+  if (fromParsed) {
+    params.push(fromParsed.date.toISOString());
+    conditions.push(`e.starts_at >= $${params.length}`);
+  }
+
+  if (toParsed) {
+    const nextDayUtc = new Date(toParsed.date.getTime());
+    nextDayUtc.setUTCDate(nextDayUtc.getUTCDate() + 1);
+    params.push(nextDayUtc.toISOString());
+    conditions.push(`e.starts_at < $${params.length}`);
+  }
+
+  const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const { rows } = await pool.query(
+    `
+      SELECT
+        e.id AS "eventId",
+        e.title,
+        e.category,
+        e.starts_at AS "startsAt",
+        v.city,
+        v.name AS venue,
+        COUNT(t.id)::int AS "ticketsSold",
+        COALESCE(SUM(t.price_paid), 0)::float8 AS revenue,
+        COALESCE(AVG(t.price_paid), 0)::float8 AS "avgTicketPrice"
+      FROM events e
+      INNER JOIN venues v ON v.id = e.venue_id
+      LEFT JOIN tickets t ON t.event_id = e.id
+      ${whereSql}
+      GROUP BY e.id, e.title, e.category, e.starts_at, v.city, v.name
+      ORDER BY revenue DESC, e.starts_at ASC
+    `,
+    params,
+  );
+
+  return rows.map((row) => ({
+    eventId: row.eventId,
+    title: row.title,
+    category: row.category,
+    startsAt: toIsoString(row.startsAt),
+    city: row.city,
+    venue: row.venue,
+    ticketsSold: Number(row.ticketsSold),
+    revenue: Number(row.revenue),
+    avgTicketPrice: Number(row.avgTicketPrice),
+  }));
 }
